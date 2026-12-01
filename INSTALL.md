@@ -9,7 +9,7 @@
 - [ ] **Node.js** instalado en tu máquina → [nodejs.org](https://nodejs.org) (descarga la versión LTS)
 - [ ] **`codebase-memory-mcp`** — solo si tu proyecto resulta perfil CODE, o MIXTO y decides activarlo (lo decide el agente durante la instalación, ver PASO 4)
 - [ ] **Claude Code** (u otro agente IA) abierto en tu proyecto
-- [ ] La carpeta `harness-kit-install/` (esta misma carpeta que estás leyendo)
+- [ ] El kit (esta misma carpeta que estás leyendo) clonado o descargado **fuera de tu proyecto**, y tu agente con permiso para leerla
 
 Verifica Node.js abriendo una terminal y ejecutando:
 ```
@@ -19,18 +19,23 @@ Debe mostrar algo como `v20.x.x`. Si da error, instálalo primero.
 
 ---
 
-## PASO 1 — Copia esta carpeta dentro de tu proyecto
+## PASO 1 — Clona o descarga el kit fuera de tu proyecto
 
-Copia la carpeta `harness-kit-install/` completa a la raíz de tu proyecto.
+Clona o descarga el kit en una carpeta cualquiera **fuera** de tu proyecto (por ejemplo
+`~/herramientas/harness-kit`). **No lo copies dentro del proyecto**: el agente lee de esa carpeta y
+escribe solo en tu proyecto. Todo lo que el harness necesita después de instalar queda dentro de
+`.harness/` y `scripts/`.
 
-**Tu proyecto debe quedar así:**
 ```
+~/herramientas/harness-kit-install/   ← el kit (clon local)
 mi-proyecto/
-├── harness-kit-install/      ← esta carpeta aquí
 ├── src/              ← tu código (si ya existe)
 ├── package.json      ← tus archivos (si ya existen)
 └── ...
 ```
+
+Tu agente tiene que poder **leer** la carpeta del kit (por ejemplo con la opción de directorios
+adicionales de su herramienta). Si no puede, se detendrá y te lo dirá.
 
 > **Si tu proyecto está vacío**, no pasa nada — la IA construirá la estructura desde cero.
 
@@ -50,7 +55,7 @@ Abre el chat de tu agente IA (Claude Code, Gemini, etc.) apuntando a la raíz de
 Copia y pega **exactamente** este mensaje en el chat:
 
 ```
-Lee el fichero harness-kit-install/prompts/01_init.md y sigue todas las instrucciones que contiene.
+Lee el fichero <ruta-al-kit>/prompts/01_init.md y sigue todas las instrucciones que contiene.
 Empieza por la Fase A (descubrimiento) antes de hacer nada más.
 ```
 
@@ -85,36 +90,41 @@ Y tu proyecto tendrá esta estructura nueva:
 ```
 mi-proyecto/
 │
-├── CLAUDE.md              ← instrucciones maestras para el agente IA
-├── AGENTS.md              ← protocolo universal (funciona con cualquier IA)
-├── init.js                ← verificador de salud del sistema
+├── CLAUDE.md              ← instrucciones concisas del proyecto para Claude Code (@AGENTS.md)
+├── AGENTS.md              ← núcleo mínimo universal (funciona con cualquier IA)
+├── init.cjs               ← verificador de salud y presupuesto de contexto (node init.cjs [--budget])
 │
 ├── scripts/
-│   ├── harness-start.js   ← crea una zona de trabajo por tarea
-│   ├── harness-finish.js  ← archiva y cierra la zona de trabajo
-│   ├── harness-link-skills.js  ← enlaza los skills a cada agente IA detectado
-│   ├── harness-merge-instructions.js ← fusiona AGENTS.md/CLAUDE.md/… con marcas, sin pisar tu contenido
+│   ├── harness-start.cjs  ← crea una zona de trabajo por tarea
+│   ├── harness-finish.cjs ← archiva y cierra la zona de trabajo
+│   ├── harness-link-skills.cjs ← copia los skills al agente IA activo y los registra en .gitignore
+│   ├── harness-guard-env.cjs   ← barrera: bloquea leer/editar .env con credenciales (permite .env.example)
+│   ├── harness-link-hooks.cjs  ← registra esa barrera como hook/plugin en cada agente detectado
+│   ├── harness-merge-instructions.cjs ← fusiona AGENTS.md/CLAUDE.md/… con marcas (y retira bloques obsoletos intactos), sin pisar tu contenido
+│   ├── harness-lib.cjs    ← lógica común de start, finish, coherencia y presupuesto (no la renombres)
 │   └── harness-agents.json ← matriz de agentes IA soportados
 │
 ├── .harness/
 │   ├── STATE.md           ← tu lista de tareas y decisiones (fuente de verdad)
 │   ├── PROFILE.md         ← perfil del proyecto (DOC/MIXTO/CODE) y qué motor de código se instaló
 │   ├── context/           ← contexto del proyecto para la IA
-│   ├── skills/            ← habilidades disponibles para el agente
+│   ├── skills/            ← fuente canónica en Git de las habilidades del arnés
 │   ├── rules/             ← reglas por área del proyecto
 │   ├── workspaces/        ← zonas de trabajo temporales por tarea
+│   ├── kit-templates/     ← plantillas mínimas que necesita `harness-merge-instructions --sync`
+│   ├── backups/           ← copias de seguridad previas (local, ignorada por git)
 │   └── logs/              ← historial de tareas completadas
 │
 ├── docs/
-│   └── KNOWLEDGE_GRAPHS.md ← motor de código y consulta del conocimiento: enrutamiento, coste, troubleshooting
+│   └── AGENTS_REFERENCE.md ← referencia extendida y mapa del repositorio bajo demanda
 │
-├── .mcp.json              ← servidor codebase-memory-mcp — solo si tu perfil es CODE, o MIXTO y lo activaste
+├── .mcp.json              ← servidor del motor de código — solo si elegiste uno (es opcional)
 │
-├── .agents/skills/        ← skills accesibles para cualquier agente IA
-├── .claude/skills/        ← skills accesibles para Claude Code (si lo usas)
-│
-└── harness-kit-install/           ← el kit original (no borrar)
+└── .claude/skills/        ← copia local de skills para tu agente activo (p. ej. Claude o Gemini; ignorada en Git)
 ```
+
+El kit sigue en su carpeta fuera del proyecto: no hace falta conservarlo para que el harness
+funcione, pero lo necesitas para actualizar el esqueleto más adelante.
 
 ---
 
@@ -123,10 +133,10 @@ mi-proyecto/
 Ejecuta en la terminal:
 
 ```
-node init.js
+node init.cjs
 ```
 
-Debes ver `[HARNESS OK]` al final. Si ves errores, el propio agente te ayudará a resolverlos.
+Debes ver `[HARNESS OK]` al final (y puedes usar `node init.cjs --budget` si quieres inspeccionar el desglose del presupuesto de contexto cargado por sesión). Si ves errores, el propio agente te ayudará a resolverlos.
 
 ---
 
@@ -134,9 +144,9 @@ Debes ver `[HARNESS OK]` al final. Si ves errores, el propio agente te ayudará 
 
 A partir de aquí, **cada vez que abras el chat** con el agente:
 
-1. El agente lee `CLAUDE.md` / `AGENTS.md` automáticamente
-2. Ejecuta `node init.js` para verificar que todo está bien
-3. Lee `.harness/STATE.md` para saber qué hay pendiente
+1. Al abrir una sesión nueva, se ejecuta `node init.cjs` una sola vez para verificar que el entorno está sano
+2. El agente lee el núcleo ligero `CLAUDE.md` / `AGENTS.md` y `.harness/context/activeContext.md`
+3. Consulta `.harness/STATE.md` o `docs/AGENTS_REFERENCE.md` según lo que requiera la tarea
 4. Está listo para trabajar
 
 Cuando quieras hacer algo, simplemente dile al agente qué necesitas.
@@ -146,6 +156,16 @@ ejecutará el trabajo allí y lo archivará al terminar.
 ---
 
 ## Preguntas frecuentes
+
+**¿Y si mi proyecto ya tiene el harness instalado (o ficheros del kit)?**
+El mismo mensaje del Paso 3 sirve. Si ya hay algo de lo que el kit instala o edita, el agente
+hace antes una **copia de seguridad** en `.harness/backups/<fecha>/` (con un manifiesto de rutas)
+y, si el proyecto es un repo git, trabaja en la rama `harness/actualizar-esqueleto`. Si el
+esqueleto es de una versión anterior detecta qué falta (scripts, módulo, comprobación de
+coherencia de `init.cjs`, marcas de workspaces), te propone un plan de actualización y no toca
+nada hasta que lo apruebes; si no hay nada que ajustar, te lo dice y se detiene. No cambia el
+contenido de tu proyecto. Si tienes una copia vieja de `harness-kit-install/` dentro del proyecto
+(método antiguo), ya no hace falta: el agente te lo dice pero no la elimina.
 
 **¿Tengo que entender todo lo que crea la IA?**
 No. El sistema está diseñado para que la IA lo gestione sola. Tú solo necesitas
@@ -157,22 +177,19 @@ No borra ni modifica tu código.
 
 **¿Funciona con agentes distintos a Claude Code?**
 Sí. `AGENTS.md` es el protocolo universal. Funciona con Gemini, GPT, Cursor, Copilot,
-y cualquier otro agente. Los skills se enlazan automáticamente a la carpeta correcta
-de cada agente durante la instalación.
+y cualquier otro agente. Los skills de `.harness/skills/` se copian automáticamente a la carpeta correcta
+de cada agente detectado durante la instalación (y se ignoran en Git para evitar duplicados).
 
 **¿Puedo reinstalar si algo salió mal?**
 Sí. Vuelve al Paso 3 y dile al agente:
-`"El harness no quedó bien instalado, por favor revisa y completa la instalación leyendo harness-kit-install/prompts/01_init.md"`
+`"El harness no quedó bien instalado, por favor revisa y completa la instalación leyendo <ruta-al-kit>/prompts/01_init.md"`
 
-**¿`codebase-memory-mcp` es obligatorio?**
-Depende del perfil del proyecto. `codebase-memory-mcp` (o el motor que elijas) indexa
-el código fuente. Si tu proyecto tiene poco código (perfil DOC, 0–20 ficheros), el
-agente no lo instala — no aporta nada y el código se lee directamente. Si tiene mucho
-código (perfil CODE, más de 100 ficheros) se instala siempre; en el rango intermedio
-(MIXTO, 21–100) el agente te lo propone y tú decides. El conocimiento del proyecto
-(`.harness/`, `docs/`, `plan/`) no se indexa: se consulta con `.harness/context/index.md`,
-el cerebro OKF si está instalado y búsquedas directas. La decisión queda registrada en
-`.harness/PROFILE.md`, y `docs/KNOWLEDGE_GRAPHS.md` explica el enrutamiento con más detalle.
+**¿Es obligatorio un motor de código (`codebase-memory`, `codegraph`)?**
+No. Es opcional en cualquier perfil: el agente te pregunta una sola vez y, por defecto, no se
+instala nada y el código se busca con `grep`/`Glob`/`Read`. Un motor mejora el rendimiento en
+proyectos grandes. Las guías para instalar, configurar y usar cada herramienta (`codegraph`,
+`codebase-memory` y `qmd`, esta última para documentos) y un índice que dice cuál conviene
+para qué están en `docs/busqueda/INDEX.md` del kit. La decisión queda en `.harness/PROFILE.md`.
 
 **¿Puedo usar `codegraph` en lugar de `codebase-memory-mcp`?**
 Sí: el motor del grafo de código es seleccionable. Durante la instalación el agente te
@@ -188,4 +205,4 @@ para ver el motivo registrado.
 
 ---
 
-> Kit versión 1.5.0 · Para más detalles técnicos ver `QUICKSTART.md`
+> Kit versión 1.6.0 · Para más detalles técnicos ver `QUICKSTART.md`

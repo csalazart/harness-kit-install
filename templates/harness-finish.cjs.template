@@ -1,0 +1,288 @@
+#!/usr/bin/env node
+
+/**
+ * harness-finish.cjs
+ * Archiva la sesión de una tarea, actualiza STATE.md y limpia el workspace.
+ * Uso: node scripts/harness-finish.cjs --task <ID>
+ *
+ * - Antes de escribir nada valida el workspace, session.md y el Reporte Final
+ *   (Status COMPLETADO|BLOQUEADO y Resumen rellenado); si algo falta, sale con error.
+ * - COMPLETADO → la línea pasa a [x]; BLOQUEADO → vuelve a [ ] (pendiente). Una línea ya
+ *   [x] o [-] no cambia.
+ * - Quita solo su línea de «## En curso» en activeContext.md.
+ * - Si era la última tarea abierta de su propuesta (bloque ### con [plan](…) de STATE.md),
+ *   avisa para cerrar la propuesta.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+function fallar(...lineas) {
+  lineas.forEach(l => console.error(l));
+  process.exit(1);
+}
+
+let lib;
+try {
+  lib = require(path.join(__dirname, 'harness-lib.cjs'));
+} catch (e) {
+  fallar('❌ Error: no se pudo cargar scripts/harness-lib.cjs — reinstala el esqueleto (' + e.message + ')');
+}
+
+// Obtener argumentos
+const args = process.argv.slice(2);
+const taskIndex = args.indexOf('--task');
+
+if (taskIndex === -1 || !args[taskIndex + 1]) {
+  fallar('❌ Error: Debes especificar el nombre de la tarea a finalizar.',
+    `Uso: node scripts/${path.basename(__filename)} --task <ID>`);
+}
+
+const taskArg = args[taskIndex + 1];
+const workspacesRoot = path.join('.harness', 'workspaces');
+const logsDir = path.join('.harness', 'logs');
+const statePath = path.join('.harness', 'STATE.md');
+
+// ─────────────────────────────────────────────────────────
+// 0. Validar TODO antes de escribir (ni siquiera logs/)
+// ─────────────────────────────────────────────────────────
+// 0.1 Localizar el workspace por ID normalizado; desde aquí manda el nombre real de la carpeta.
+const carpetas = fs.existsSync(workspacesRoot)
+  ? fs.readdirSync(workspacesRoot, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name)
+  : [];
+const candidatas = carpetas.filter(c => lib.normId(c) === lib.normId(taskArg));
+if (candidatas.length === 0) {
+  fallar(`❌ Error: No se encontró el workspace para: ${taskArg}`, `Buscado en: ${workspacesRoot}`);
+}
+if (candidatas.length > 1) {
+  fallar(`❌ Error: carpetas duplicadas para ${taskArg}: ${candidatas.join(', ')}. Deja solo una en ${workspacesRoot}.`);
+}
+const taskName = candidatas[0];
+const workspaceDir = path.join(workspacesRoot, taskName);
+
+// 0.2 session.md y Reporte Final
+const sessionPath = path.join(workspaceDir, 'session.md');
+if (!fs.existsSync(sessionPath)) {
+  fallar(`❌ Error: falta session.md en ${workspaceDir}. Sin Reporte Final no se puede cerrar la tarea.`);
+}
+const sessionContent = fs.readFileSync(sessionPath, 'utf8');
+// Sin \s* tras la etiqueta: con el campo vacío no se puede cruzar al salto de línea siguiente.
+const campo = etiqueta => {
+  const m = sessionContent.match(new RegExp('^[ \\t]*[-*][ \\t]*\\*\\*' + etiqueta + ':\\*\\*[ \\t]*([^\\r\\n]*)', 'mi'));
+  return m ? m[1] : null;
+};
+
+const status = lib.normalizarStatus(campo('Status'));
+if (!status) {
+  fallar('❌ Error: Status inválido en el Reporte Final de ' + sessionPath + '.',
+    '   Escribe «- **Status:** COMPLETADO» o «- **Status:** BLOQUEADO».');
+}
+const resumenCrudo = campo('Resumen');
+if (resumenCrudo === null || resumenCrudo.trim() === '' || lib.esMarcador(resumenCrudo)) {
+  fallar('❌ Error: Resumen sin rellenar en el Reporte Final de ' + sessionPath + '.',
+    '   Escribe en «- **Resumen:**» una frase de qué se entregó o qué bloqueó.');
+}
+const resumen = resumenCrudo.trim().replace(/^\[|\]$/g, '');
+const commitCrudo = campo('Commit');
+const commitMsg = commitCrudo === null || lib.esMarcador(commitCrudo) ? '' : commitCrudo.trim().replace(/^\[|\]$/g, '');
+
+// 0.3 Resolver la tarea en STATE.md: varias líneas accionables con el mismo ID es un error.
+let parseo = null;
+let objetivo = null;
+let rawState = null;
+if (fs.existsSync(statePath)) {
+  rawState = fs.readFileSync(statePath, 'utf8');
+  parseo = lib.parsearState(rawState);
+  const delId = parseo.tareas.filter(t => t.idNorm === lib.normId(taskName));
+  const accionables = delId.filter(lib.esAccionable);
+  if (accionables.length > 1) {
+    fallar(`❌ Error: ID repetido en STATE.md: ${taskName} tiene ${accionables.length} líneas abiertas. Corrige los IDs antes de cerrar.`);
+  }
+  objetivo = accionables[0] || delId[0] || null;
+}
+if (!objetivo) {
+  console.log(`⚠️  No se encontró ${taskName} en STATE.md. Cierro igualmente; actualízala manualmente.`);
+}
+
+// ─────────────────────────────────────────────────────────
+// 1. Archivar orden.md + session.md en logs/
+// ─────────────────────────────────────────────────────────
+if (!fs.existsSync(logsDir)) {
+  fs.mkdirSync(logsDir, { recursive: true });
+}
+const dateStr = new Date().toISOString().replace(/T/, '_').replace(/\..+/, '').replace(/[-:]/g, '');
+const archiveFilePath = path.join(logsDir, `${dateStr}_${taskName}.md`);
+
+let archiveContent = `# 📜 Log de Tarea: ${taskName}\n> Archivada el: ${new Date().toISOString()}\n\n`;
+
+const ordenPath = path.join(workspaceDir, 'orden.md');
+if (fs.existsSync(ordenPath)) {
+  archiveContent += `---\n${fs.readFileSync(ordenPath, 'utf8')}\n\n`;
+}
+archiveContent += `---\n${sessionContent}\n`;
+
+fs.writeFileSync(archiveFilePath, archiveContent);
+
+// ─────────────────────────────────────────────────────────
+// 2. Marcar la tarea en STATE.md
+// ─────────────────────────────────────────────────────────
+// COMPLETADO → [x]. BLOQUEADO → vuelve a [ ] (pendiente). Una línea ya [x] o [-] no cambia.
+let proposalDone = null;
+let stateMsg = '';
+
+function checkProposal(parseoNuevo, tarea) {
+  const bloque = tarea.bloque;
+  if (!lib.esBloqueDePropuesta(bloque)) return null;
+  const tasks = lib.tareasDeBloque(parseoNuevo, bloque);
+  if (!tasks.length) return null;
+  return tasks.every(t => !lib.esAccionable(t)) ? lib.infoPropuesta(bloque).title : null;
+}
+
+if (objetivo) {
+  const stateEol = rawState.includes('\r\n') ? '\r\n' : '\n';
+  const lines = rawState.replace(/\r\n/g, '\n').split('\n');
+  const actual = objetivo.marca;
+  if (lib.esAccionable(objetivo)) {
+    const mark = status === 'COMPLETADO' ? 'x' : ' ';
+    lines[objetivo.n] = lines[objetivo.n].replace(/\[[ ~xX-]\]/, `[${mark}]`);
+    fs.writeFileSync(statePath, lines.join(stateEol));
+    stateMsg = status === 'COMPLETADO'
+      ? 'STATE.md → [x]'
+      : `STATE.md → [ ] (${status})`;
+    if (status === 'COMPLETADO') {
+      const nuevo = lib.parsearState(lines.join('\n'));
+      const tarea = nuevo.tareas.find(t => t.n === objetivo.n);
+      proposalDone = tarea ? checkProposal(nuevo, tarea) : null;
+    }
+  } else {
+    stateMsg = `STATE.md sin cambio ([${actual}])`;
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// 3. Actualizar SUMMARY.md (entrada nueva al principio)
+// ─────────────────────────────────────────────────────────
+const summaryPath = path.join(logsDir, 'SUMMARY.md');
+const dateTime = new Date().toISOString().replace('T', ' ').substring(0, 16);
+const statusEmoji = status === 'COMPLETADO' ? '✅' : '⚠️';
+
+let summaryEntry = `### ${dateTime} — ${taskName} — ${statusEmoji} ${status}\n`;
+if (resumen) summaryEntry += `${resumen}\n`;
+if (commitMsg && commitMsg !== resumen) summaryEntry += `_${commitMsg}_\n`;
+summaryEntry += '\n';
+
+const summaryHeader =
+`# 📋 SUMMARY — Historial de tareas completadas
+> Las entradas más recientes aparecen primero.
+> Para archivar: renombra este fichero a \`logs/SUMMARY-FECHA.md\` y el siguiente cierre creará uno nuevo.
+
+`;
+
+if (!fs.existsSync(summaryPath)) {
+  fs.writeFileSync(summaryPath, summaryHeader + summaryEntry);
+} else {
+  const existing = fs.readFileSync(summaryPath, 'utf8');
+  const headerEnd = existing.indexOf('\n\n');
+  if (headerEnd !== -1) {
+    const headerPart = existing.substring(0, headerEnd + 2);
+    const entriesPart = existing.substring(headerEnd + 2);
+    fs.writeFileSync(summaryPath, headerPart + summaryEntry + entriesPart);
+  } else {
+    fs.writeFileSync(summaryPath, existing + '\n' + summaryEntry);
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// 4. Eliminar el workspace
+// ─────────────────────────────────────────────────────────
+let wsCleaned = false;
+try {
+  fs.rmSync(workspaceDir, { recursive: true, force: true });
+  wsCleaned = true;
+} catch (e) {
+  console.log(`⚠️  No se pudo eliminar el workspace. Bórralo manualmente: ${workspaceDir}`);
+}
+
+// ─────────────────────────────────────────────────────────
+// 5. Actualizar activeContext.md (si existe; progress.md lo gestiona el Orquestador)
+// ─────────────────────────────────────────────────────────
+const ACTIVE_CONTEXT_MAX_ENTRIES = 5;
+
+function updateActiveContext(taskName, status, resumen, today) {
+  const contextPath = path.join('.harness', 'context', 'activeContext.md');
+  if (!fs.existsSync(contextPath)) return false;
+
+  const raw = fs.readFileSync(contextPath, 'utf8');
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  let content = raw.replace(/\r\n/g, '\n');
+  const timestamp = new Date().toISOString().replace('T', ' ').slice(0, 16);
+
+  content = content.replace(
+    /- \*\*Último cambio:\*\*.*/,
+    `- **Último cambio:** ${taskName} — ${status} (${today})`
+  );
+
+  const marker = '## En curso\n';
+  let remaining = 0;
+  if (content.includes(marker)) {
+    const start = content.indexOf(marker) + marker.length;
+    const rest = content.slice(start);
+    const end = rest.search(/\n## |\n*$/);
+    const lines = rest.slice(0, end).split('\n')
+      .filter(l => l.startsWith('- ') && !/^- \(ninguna\)/.test(l))
+      .filter(l => !(l.startsWith(`- ${taskName} `) || l === `- ${taskName}`));
+    remaining = lines.length;
+    const body = lines.length ? lines.join('\n') : '- (ninguna)';
+    const tail = rest.slice(end).replace(/^\n+/, '');
+    content = content.slice(0, start) + body + '\n' + (tail ? `\n${tail}` : '');
+  }
+
+  if (remaining === 0) {
+    content = content.replace(
+      /- \*\*Próximo paso:\*\*.*/,
+      `- **Próximo paso:** (Orquestador: revisar STATE.md para siguiente tarea)`
+    );
+  }
+
+  const sectionMarker = '## Resumen de última sesión\n';
+  const sectionIdx = content.indexOf(sectionMarker);
+  if (sectionIdx !== -1) {
+    const bodyStart = sectionIdx + sectionMarker.length;
+    const after = content.slice(bodyStart);
+    const nextIdx = after.search(/\n## /);
+    const sectionBody = nextIdx === -1 ? after : after.slice(0, nextIdx);
+    const tail = nextIdx === -1 ? '' : after.slice(nextIdx);
+    const entries = [];
+    for (const l of sectionBody.split('\n')) {
+      if (l.startsWith('- ')) entries.push([l]);
+      else if (/^\s+\S/.test(l) && entries.length) entries[entries.length - 1].push(l);
+    }
+    const newEntry = [`- ${timestamp}: Tarea "${taskName}" → ${status}. ${resumen}`.trimEnd()];
+    const kept = [newEntry, ...entries].slice(0, ACTIVE_CONTEXT_MAX_ENTRIES);
+    content = content.slice(0, bodyStart) + kept.map(e => e.join('\n')).join('\n') + '\n' + tail;
+  }
+
+  fs.writeFileSync(contextPath, content.replace(/\n/g, eol));
+  return true;
+}
+
+const todayStr = dateStr.slice(0, 8);
+const ctxUpdated = updateActiveContext(taskName, status, resumen, todayStr);
+
+const hitos = [
+  `log: ${archiveFilePath}`,
+  stateMsg,
+  `SUMMARY.md`,
+  wsCleaned ? 'workspace limpiado' : '',
+  ctxUpdated ? 'activeContext.md' : '',
+].filter(Boolean).join(' · ');
+console.log(`✅ Archivada ${taskName} (${status}) — ${hitos}`);
+
+if (proposalDone) {
+  console.log(`🏁 Propuesta completa: "${proposalDone}" — Cierre manual de una propuesta, en este orden:`);
+  console.log('   1) estado «cerrada» y «## Cierre» en su plan; 2) mover el plan a .harness/logs/plans/;');
+  console.log('   3) quitar su bloque de STATE.md; 4) actualizar .harness/context/plans-index.md.');
+}
+
+console.log('👉 Cierre Orquestador: revisa decisiones/bloqueos en STATE.md y haz commit.');
+console.log(`🎉 [HARNESS FINISH OK] — ${taskName} procesada correctamente.`);

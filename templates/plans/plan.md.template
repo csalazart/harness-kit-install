@@ -1,0 +1,22 @@
+# Plan — [Nombre de la propuesta]
+> **ID:** ABC · **Estado:** borrador · **Creado:** [YYYY-MM-DD]
+> Estados: borrador → aprobada → en curso → cerrada | descartada
+
+## Problema / motivo
+[Qué se quiere conseguir y por qué ahora]
+
+## Diseño / decisiones
+[Cómo se va a hacer; alternativas descartadas y por qué]
+
+## Fuera de alcance
+[Lo que esta propuesta no cubre]
+
+## Tareas
+> Cada tarea tiene también su línea en `.harness/STATE.md`, bajo `### ABC — …`.
+> El detalle (criterios, ficheros) puede ir aquí; en STATE.md solo la línea.
+
+- [ ] ABC-T1: [Descripción corta]
+- [ ] ABC-T2: [Descripción corta]
+
+## Cierre
+[Al terminar: resultado, desviaciones respecto al diseño, pendientes que pasan a otra propuesta]

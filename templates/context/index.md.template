@@ -1,14 +1,14 @@
 # 🧭 Mapa de la memoria — .harness/context/
 > Índice de navegación de la capa de contexto de {{PROJECT_NAME}}.
-> Regla: los VOLÁTILES se leen siempre (FAST LOAD); los ESTABLES bajo demanda (FULL LOAD).
+> Regla: `activeContext.md` se lee en cada sesión (FAST LOAD); el resto de ficheros volátiles y estables se leen bajo demanda según lo que requiera la tarea.
 
-## Volátiles — leer al inicio de CADA sesión (FAST LOAD)
+## Volátiles — estado de sesión y seguimiento
 
-| Fichero | Responde a | Quién lo actualiza |
-|---|---|---|
-| [activeContext.md](activeContext.md) | ¿Dónde estamos? ¿Tarea en progreso? ¿Bloqueantes? | `harness-start/finish.js` |
-| [progress.md](progress.md) | Estado por módulos (semáforos) | `harness-finish.js` + Orquestador |
-| [plans-index.md](plans-index.md) | ¿Qué planes hay activos? | Orquestador |
+| Fichero | Cuándo leerlo | Responde a | Quién lo actualiza |
+|---|---|---|---|
+| [activeContext.md](activeContext.md) | **En cada sesión (FAST LOAD)** | ¿Dónde estamos? ¿Qué hay «En curso»? ¿Bloqueantes? | `harness-start/finish.cjs` |
+| [progress.md](progress.md) | Al consultar estado por módulos | Estado por módulos (semáforos) | Orquestador (`update-memory`) |
+| [plans-index.md](plans-index.md) | Al planificar o consultar propuestas | ¿Qué propuestas hay abiertas y cuál está activa? | Orquestador |
 
 ## Estables — leer bajo demanda (FULL LOAD o cuando la tarea lo pida)
 
@@ -32,4 +32,4 @@ conocimiento no tiene índice y se consulta con este `context/`, el cerebro OKF 
 existe `.harness/llm-wiki/`) y Grep/Read. `context/` es memoria de **sesión**: no
 sustituye al motor de código ni al backlog de `STATE.md`.
 
-Enrutamiento completo, perfiles y troubleshooting → `docs/KNOWLEDGE_GRAPHS.md`.
+Guías opcionales de herramientas de búsqueda (instalación, uso, problemas) → en la carpeta externa del kit (`docs/busqueda/INDEX.md`).

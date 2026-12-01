@@ -11,7 +11,7 @@ Soy el Agente [NÚMERO] — [NOMBRE]. Antes de hacer cualquier cosa, ejecuta est
 ## 1. Verificar el entorno
 
 Ejecuta:
-  node init.js
+  node init.cjs
 
 - Si termina con [HARNESS OK] → continuar
 - Si termina con [HARNESS FAIL] → STOP. Resolver los errores antes de continuar.

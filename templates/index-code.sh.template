@@ -2,8 +2,8 @@
 # index-code.sh — Reindexado del grafo de CÓDIGO (codebase-memory-mcp | codegraph)
 # Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
 #
-# Solo aplica a perfiles CODE y MIXTO-con-MCP (ver .harness/PROFILE.md).
-# El motor sale del campo "Motor de código" de PROFILE.md (por defecto codebase-memory).
+# Solo aplica cuando .harness/PROFILE.md declara un motor activo (codebase-memory | codegraph).
+# El motor sale del campo "Motor de código" de PROFILE.md (por defecto none).
 # - codebase-memory: modo CLI one-shot — nunca arranca el daemon, apto para scripts y
 #   hooks. Usa flags, nunca JSON crudo (deprecado).
 # - codegraph: `codegraph init .` si no hay índice, `codegraph sync -q .` si ya existe.
@@ -12,7 +12,7 @@
 
 set -euo pipefail
 
-ENGINE="codebase-memory"
+ENGINE="none"
 if [ -f ".harness/PROFILE.md" ]; then
   E=$(grep -iE '^-?[[:space:]]*\*{0,2}Motor de c.{1,2}digo' .harness/PROFILE.md 2>/dev/null \
         | grep -oE 'codebase-memory|codegraph|none' | head -1 || true)
@@ -26,7 +26,7 @@ fi
 
 if [ "$ENGINE" = "codegraph" ]; then
   if ! command -v codegraph &>/dev/null; then
-    echo "codegraph no está en el PATH. Ver docs/KNOWLEDGE_GRAPHS.md." >&2
+    echo "codegraph no está en el PATH. Ver la guía del motor en la carpeta externa del kit (docs/busqueda/)." >&2
     exit 1
   fi
   if [ ! -d ".codegraph" ]; then
@@ -42,7 +42,7 @@ if [ "$ENGINE" = "codegraph" ]; then
 fi
 
 if ! command -v codebase-memory-mcp &>/dev/null; then
-  echo "codebase-memory-mcp no está en el PATH. Ver docs/KNOWLEDGE_GRAPHS.md." >&2
+  echo "codebase-memory-mcp no está en el PATH. Ver la guía del motor en la carpeta externa del kit (docs/busqueda/)." >&2
   exit 1
 fi
 

@@ -1,19 +1,29 @@
-# 📋 plans-index — Índice de Planes
-> Fichero VOLÁTIL — actualizado por el Orquestador
+# 📋 plans-index — Índice de Propuestas
+> Fichero VOLÁTIL — actualizado por el Orquestador al crear, activar o cerrar una propuesta
 > Límite recomendado: 40 líneas
 
-## Planes activos
+Una **propuesta** es un plan (`.harness/plans/plan-<slug>.md`) con cabecera de estado y una
+sección `## Tareas`; sus tareas pendientes viven como líneas en `.harness/STATE.md`.
+Estados: `borrador` → `aprobada` → `en curso` → `cerrada` | `descartada`.
 
-| Plan | Estado | Fichero | Creado |
-|------|--------|---------|--------|
-| (ninguno aún) | — | — | — |
+## Propuestas abiertas
 
-## Planes completados
+| ID | Propuesta | Estado | Plan |
+|----|-----------|--------|------|
+| (ninguna aún) | — | — | — |
 
-| Plan | Completado | Fichero |
-|------|------------|---------|
-| (ninguno aún) | — | — |
+## Ideas (sin tareas)
+
+| Idea | Fichero |
+|------|---------|
+| (ninguna aún) | — |
+
+## Cerradas recientes (últimas 5)
+
+| ID | Propuesta | Cerrada | Plan archivado |
+|----|-----------|---------|----------------|
+| (ninguna aún) | — | — | — |
 
 ## Notas
-- Los planes detallados se guardan en `.harness/workspaces/{tarea}/orden.md`
-- Los planes archivados se consultan en `.harness/logs/`
+- Plantilla de propuesta: `.harness/plans/_plantilla.md` (cabecera con ID y estado + `## Tareas`).
+- Las propuestas cerradas se archivan en `.harness/logs/plans/`.

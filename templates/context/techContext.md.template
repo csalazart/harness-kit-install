@@ -12,21 +12,22 @@
 
 ### Setup inicial
 ```bash
-# Clonar e instalar dependencias
+# Clonar, instalar dependencias y copiar skills al agente activo
 {{SETUP_COMMANDS}}
+node scripts/harness-link-skills.cjs
 ```
 
 ### Comandos del día a día
 | Acción | Comando |
 |--------|---------|
-| Verificar harness | `node init.js` |
+| Verificar harness | `node init.cjs` |
 | Dev server | `{{DEV_COMMAND}}` |
 | Build | `{{BUILD_COMMAND}}` |
 | Tests | `{{TEST_COMMAND}}` |
-| Nueva tarea | `node scripts/harness-start.js --task nombre` |
-| Cerrar tarea | `node scripts/harness-finish.js --task nombre` |
-| Cargar contexto | skill `load-memory` → `.harness/skills/load-memory.md` |
-| Actualizar contexto | skill `update-memory` → `.harness/skills/update-memory.md` |
+| Nueva tarea | `node scripts/harness-start.cjs --task nombre` |
+| Cerrar tarea | `node scripts/harness-finish.cjs --task nombre` |
+| Cargar contexto | skill `load-memory` → `.harness/skills/load-memory/SKILL.md` |
+| Actualizar contexto | skill `update-memory` → `.harness/skills/update-memory/SKILL.md` |
 
 ## Restricciones técnicas conocidas
 - {{TECH_CONSTRAINTS}}

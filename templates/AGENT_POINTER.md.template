@@ -1,6 +1,5 @@
 # {{AGENT_FILE}} — {{PROJECT_NAME}}
-> Instrucciones para {{AGENT_NAME}} en este proyecto.
-> Última actualización: {{DATE}}
+> Instrucciones para {{AGENT_NAME}} en este proyecto. Última actualización: {{DATE}}
 
 ---
 
@@ -9,8 +8,8 @@
 
 **Lee `AGENTS.md` completo antes de cualquier otra cosa.**
 
-`AGENTS.md` es el protocolo universal de este proyecto y aplica a cualquier IA:
-contiene el handshake, los roles, el mapa del repositorio, las reglas y el hand-off.
-Este archivo (`{{AGENT_FILE}}`) solo puede añadir comportamiento específico de {{AGENT_NAME}}
-por encima de ese protocolo, nunca sustituirlo.
+`AGENTS.md` es el protocolo nuclear universal de este proyecto y aplica a cualquier IA:
+define el modo de operación, el arranque, las reglas no negociables y los disparadores hacia `docs/AGENTS_REFERENCE.md`.
+Este archivo (`{{AGENT_FILE}}`) solo añade comportamiento específico de {{AGENT_NAME}}
+por encima de ese protocolo, nunca lo sustituye.
 <!-- harness-kit:agents-pointer end -->

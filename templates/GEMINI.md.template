@@ -1,17 +1,11 @@
 # GEMINI.md — {{PROJECT_NAME}}
-> Instrucciones de comportamiento para Gemini en este proyecto.
-> Última actualización: {{DATE}}
+> Instrucciones para Gemini en este proyecto. Última actualización: {{DATE}}
 
 ---
 
-<!-- harness-kit:startup -->
-## Lo primero que debes hacer
+<!-- harness-kit:agents-import -->
+@AGENTS.md
 
-**Lee AUTOMATICAMENTE `AGENTS.md` completo antes de cualquier otra cosa.**
-
-@AGENTS.md 
-
-`AGENTS.md` es el protocolo universal de este proyecto. Aplica a cualquier IA.
-Contiene el handshake, los roles, el mapa del repositorio, las reglas y el hand-off.
+`AGENTS.md` es el protocolo nuclear universal de este proyecto (modo de operación, arranque, reglas no negociables y disparadores hacia `docs/AGENTS_REFERENCE.md`).
 Este archivo (`GEMINI.md`) solo añade comportamiento específico de Gemini por encima de ese protocolo.
-<!-- harness-kit:startup end -->
+<!-- harness-kit:agents-import end -->

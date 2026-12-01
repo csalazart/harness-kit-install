@@ -4,7 +4,7 @@
 > harness-okf) y quiere pasar a **v4** (perfilado del proyecto en `.harness/PROFILE.md` +
 > motor de código condicional: `codebase-memory-mcp` o `codegraph`).
 >
-> **Equivalencia de versiones:** v3 = kit 1.3 y v4 = kit 1.4 en adelante (hoy 1.5.0). Este
+> **Equivalencia de versiones:** v3 = kit 1.3 y v4 = kit 1.4 en adelante (hoy 1.6.0). Este
 > prompt lleva un proyecto 1.3 a la versión actual del kit (ver `CHANGELOG_ES.md`).
 >
 > **No uses `01_init.md` para este caso.** `01_init.md` asume terreno virgen o completa
@@ -15,6 +15,7 @@
 > asume un proyecto sin harness-kit previo — es el caso dominante (~90-98%). Este
 > prompt cubre el caso específico contrario: hay una instalación v3 real que
 > preservar y actualizar, no borrar y empezar de cero.
+> `{KIT}` es la carpeta del kit en esta máquina (el directorio padre de `prompts/`), fuera del proyecto: lee de ella y escribe solo en el proyecto. Ver `01_init.md`.
 
 ---
 
@@ -41,16 +42,16 @@ existía. Nunca elimines nada sin backup previo y confirmación explícita.
 | `.harness/skills/` (skills propios del proyecto, p.ej. de harness-okf: `okf-ingest`, `okf-lint`, `okf-query`) | No | Se preserva TAL CUAL — es dato/capacidad del proyecto, no fontanería del kit v4 |
 | `.harness/scripts/` (scripts propios del proyecto o de harness-okf, p.ej. `okf-check.*`, `okf-link-skills.*`) | No | Se preserva TAL CUAL — **no confundir con `scripts/` en la raíz** (esa sí es fontanería del kit, ver más abajo). Si tienes dudas sobre si un fichero de `.harness/scripts/` es del kit o del proyecto, pregunta antes de tocarlo |
 | Documentos de decisión previos del proyecto (`docs/*.md`, `working-plan/*.md`, `plan/*.md`, `planes/*.md`) | No | **Se leen, no solo se cuentan** — pueden contener una decisión ya tomada sobre perfil/MCP que el paso de perfilado (FASE B) debe respetar o contrastar, no ignorar (ver FASE A punto 4) |
-| `AGENTS.md` / `CLAUDE.md` | Sí, parcialmente | **Backup primero** (van a editarse por fusión, mismo riesgo que justifica el backup de STATE/context/rules), luego **fusionar**: el Paso 0.5 y la jerarquía de búsqueda se actualizan al enrutamiento por dominio; cualquier sección propia del proyecto (ajena al kit) se conserva íntegra. La fusión la hace `node scripts/harness-merge-instructions.js --sync --adopt` (envuelve en marcas `<!-- harness-kit:ID -->` las secciones v3 existentes, respeta lo ajeno y deja copia en `.harness/backups/`; ejecútalo primero con `--dry-run` y enseña el resultado). De paso, verifica que no queden placeholders `{{...}}` sin resolver de la instalación v3 original — repórtalo si los hay, no lo arregles sin preguntar |
-| Artefactos del antiguo grafo de conocimiento de v3, si existen (carpeta de salida del grafo, su fichero de exclusiones, scripts de consulta/actualización en `scripts/`, su skill en `.claude/skills/`/`.agents/skills/`, su guía en `docs/`) | Ya no forman parte del kit | **Preguntar al usuario** si los conserva (puede usar esa herramienta por su cuenta) o los elimina. Si los elimina, pasan antes por el backup. El kit no los reinstala, no los recompone y no los verifica |
+| `AGENTS.md` / `CLAUDE.md` | Sí, parcialmente | **Backup primero** (van a editarse por fusión, mismo riesgo que justifica el backup de STATE/context/rules), luego **fusionar**: el Paso 0.5 y la jerarquía de búsqueda se actualizan al enrutamiento por dominio; cualquier sección propia del proyecto (ajena al kit) se conserva íntegra. La fusión la hace `node scripts/harness-merge-instructions.cjs --sync --adopt` (envuelve en marcas `<!-- harness-kit:ID -->` las secciones v3 existentes, respeta lo ajeno y deja copia en `.harness/backups/`; ejecútalo primero con `--dry-run` y enseña el resultado). De paso, verifica que no queden placeholders `{{...}}` sin resolver de la instalación v3 original — repórtalo si los hay, no lo arregles sin preguntar |
+| Artefactos del antiguo grafo de conocimiento de v3, si existen (carpeta de salida del grafo, su fichero de exclusiones, scripts de consulta/actualización en `scripts/`, su skill en carpetas de agentes o `.agents/skills/` legado, su guía en `docs/`) | Ya no forman parte del kit | **Preguntar al usuario** si los conserva (puede usar esa herramienta por su cuenta) o los elimina. Si los elimina, pasan antes por el backup. El kit no los reinstala, no los recompone y no los verifica |
 | `.mcp.json` (si existe, de otro uso previo) | Se revisa | Se **fusiona** con la entrada del motor de código elegido (`codebase-memory` o `codegraph`) si el perfil la requiere; nunca se sobrescribe |
 | `.harness/PROFILE.md` | Nuevo en v4 | No existía en v3 por definición — se crea con el perfilado calculado fresco |
-| `init.js` / `init.sh` / `scripts/harness-*` | Sí | Se sustituyen por las versiones v4 — sin backup, son fontanería del kit, no datos del proyecto. **Comprueba `package.json` antes de decidir la extensión**: si tiene `"type": "module"`, los scripts de Node van en `.cjs`, no `.js` (un `.js` con `require()` en un paquete ESM rompe al ejecutarse) — ver FASE A punto 5 |
-| `docs/AGENTS_REFERENCE.md` | Sí, parcialmente | Se actualizan/crean desde las plantillas v4; `docs/KNOWLEDGE_GRAPHS.md` es nuevo |
+| `init.js` / `init.cjs` / `init.sh` / `scripts/harness-*` | Sí | Se sustituyen por las versiones v4 en **`.cjs`** (`init.cjs`, `scripts/harness-*.cjs`) — funcionan igual en CommonJS y en `"type": "module"` ESM |
+| `docs/AGENTS_REFERENCE.md` | Sí, parcialmente | Se actualizan/crean desde las plantillas v4 |
 
 **Principio que ordena toda la tabla:** se hace backup y se preserva todo lo que
 es *dato del proyecto* (STATE, context, rules, llm-wiki). Se sustituye sin
-preguntar lo que es *fontanería del kit* (init.js, init.sh) porque es idéntico
+preguntar lo que es *fontanería del kit* (`init.cjs`, `init.sh`, `scripts/harness-*.cjs`) porque es idéntico
 en todos los proyectos. Lo que pertenecía al antiguo grafo de conocimiento de
 v3 ya no es del kit: ni se preserva ni se recompone por defecto — se pregunta
 al usuario qué hacer con ello.
@@ -117,14 +118,7 @@ al usuario qué hacer con ello.
    inventario y contrasta su conclusión contra la propuesta automática del
    paso 6 antes de presentarla como si fuera la primera vez que se analiza.
 
-5. **Comprueba `package.json`** (si existe): si declara `"type": "module"`,
-   los scripts de Node de este proyecto (y los que instalará v4) deben usar
-   extensión `.cjs`, no `.js` — un `.js` con `require()` en un paquete ESM
-   falla con `ReferenceError: require is not defined in ES module scope` en
-   cuanto se ejecuta. Verifica también qué extensión usa la instalación v3
-   real (`init.js` vs `init.cjs`, `scripts/harness-*.js` vs `.cjs`) — si ya
-   resolvió esto con `.cjs`, la v4 debe mantener el mismo criterio, no
-   revertir a `.js` por defecto.
+5. **Comprueba la extensión de scripts existente en v3:** en v4 todos los scripts de Node del arnés usan extensión **`.cjs`** (`init.cjs`, `scripts/harness-*.cjs`), válida tanto en CommonJS como en `"type": "module"` ESM. Anota qué ficheros v3 existen actualmente (`init.js` o `init.cjs`, `scripts/harness-*.js` o `.cjs`) para limpiarlos sin dejar duplicados `.js` huérfanos.
 
 Muéstrame el inventario y **espera mi confirmación** antes de continuar.
 
@@ -182,18 +176,16 @@ PLAN DE ACTUALIZACIÓN v3 → v4
      `.cjs` y solo buscas `init.js`, no lo encontrarás y lo dejarás huérfano
      — bórralo por el nombre real que tenga, no por el nombre que esperas.
 
-5. [CAMBIAR LOS SCRIPTS] Sustituir por las versiones v4 de
-   `harness-kit-install/templates/`, **con la extensión que corresponda según la
-   FASE A punto 5** (`.js` por defecto, `.cjs` si el proyecto tiene
-   `"type": "module"` en `package.json` — mantén el mismo criterio que ya
-   usaba la instalación v3, no lo reviertas a `.js` por costumbre):
-   - `init.js.template` / `init.sh.template` → verificación por perfil
-   - `harness-finish.js.template` → **cambió de contenido real en v4**. No
-     es solo "reinstalar lo mismo" — si te saltas este paso, el cierre de
-     tareas seguiría ejecutando la lógica de v3.
-   - `harness-start.js.template` → re-cópialo igualmente para que el
-     proyecto quede en la misma revisión exacta del kit, no en una mezcla
-     de v3+v4.
+5. [CAMBIAR LOS SCRIPTS] Sustituir por las versiones v4 en **`.cjs`** desde
+   `{KIT}/templates/` (y eliminar los equivalentes v3 `.js` ya respaldados):
+   - `init.cjs.template` → `init.cjs` (o `init.sh.template` → `init.sh`)
+   - `harness-finish.cjs.template` → `scripts/harness-finish.cjs` (**cambió de contenido real en v4**; si te saltas este paso, el cierre seguiría ejecutando lógica v3)
+   - `harness-start.cjs.template` → `scripts/harness-start.cjs`
+   - `harness-lib.cjs.template` → `scripts/harness-lib.cjs`
+   - `harness-link-skills.cjs.template` → `scripts/harness-link-skills.cjs`
+   - `harness-merge-instructions.cjs.template` → `scripts/harness-merge-instructions.cjs`
+   - `harness-agents.json` → `scripts/harness-agents.json`
+   - Copiar `.harness/kit-templates/` sin renderizar placeholders según `01_init.md` §3.
 
    > **Cuidado con la carpeta `scripts/` completa.** Este paso sustituye
    > ficheros concretos por nombre (los listados arriba), no vacía ni
@@ -212,7 +204,7 @@ PLAN DE ACTUALIZACIÓN v3 → v4
      contrasta tu propuesta contra él explícitamente** — no la presentes
      como si fuera la primera vez que el proyecto se plantea la pregunta.
    - `.harness/PROFILE.md`: crear con el perfilado de este paso (incluye
-     `Kit-Version: 1.5.0` — ver `templates/PROFILE.md.template`).
+     `Kit-Version: 1.6.0` — ver `templates/PROFILE.md.template`).
    - Si el perfil lo requiere: el motor de código elegido — `codebase-memory` o `codegraph`,
      decidido como en la Fase B.6.b de `01_init.md` (§3.5.2 / §3.5.2-B).
 
@@ -249,16 +241,14 @@ PLAN DE ACTUALIZACIÓN v3 → v4
      lo que ya hubiera
 
 10. [CREAR — nuevo en v4]
-   - docs/KNOWLEDGE_GRAPHS.md (nuevo)
    - docs/AGENTS_REFERENCE.md: **fusionar** desde
-     `harness-kit-install/templates/docs/AGENTS_REFERENCE.md.template` con el mismo
+     `{KIT}/templates/docs/AGENTS_REFERENCE.md.template` con el mismo
      criterio que AGENTS.md (paso 9) — si ya existe con contenido v3, no
      dejarlo congelado en esa versión; actualiza su alcance/descripción sin perder
      contenido propio del proyecto que pudieran tener.
-   - scripts/index-code.ps1 / .sh (solo si el perfil es CODE o MIXTO-con-MCP)
-   - .claude/skills/doc-code-audit/, .agents/skills/doc-code-audit/ (solo si
-     el perfil es CODE o MIXTO-con-MCP — mismo criterio que 01_init.md §5,
-     para que una migración no entregue menos que una instalación nueva)
+   - `scripts/index-code.ps1` / `.sh` (solo si el usuario eligió un motor de código)
+   - `.harness/skills/load-memory/SKILL.md` y `update-memory/SKILL.md` (formato carpeta con frontmatter; si existen los `.md` planos antiguos, sustitúyelos)
+   - `.harness/skills/doc-code-audit/SKILL.md` (solo si el usuario eligió un motor de código) y ejecutar `node scripts/harness-link-skills.cjs` para copiar todos los skills de `.harness/skills/` a la carpeta del agente activo y registrar `# harness-kit:skills` en `.gitignore` (sin crear `.agents/`)
    - Motor de código + .mcp.json (solo si el perfil lo requiere):
      codebase-memory-mcp siguiendo §3.5.2 de 01_init.md — incluida la
      advertencia de NUNCA usar el instalador oficial — o codegraph siguiendo
@@ -290,7 +280,7 @@ Reglas durante la ejecución:
 
 ## FASE D — Verificación y cierre
 
-1. Ejecuta `node init.js` — debe terminar con `[HARNESS OK]`, ahora incluyendo
+1. Ejecuta `node init.cjs` — debe terminar con `[HARNESS OK]`, ahora incluyendo
    la verificación de `.harness/PROFILE.md` y del motor de código según el perfil.
 2. Muestra comparación antes/después:
    - `STATE.md`: mismo nº de tareas pendientes que en el inventario de la Fase A
@@ -343,3 +333,5 @@ Reglas durante la ejecución:
 
 ¿Entendido? Empieza con la Fase A.
 ```
+
+> Para ajustar un esqueleto ya instalado al modelo de propuestas (scripts, `init`, workspaces), usa el modo actualización de `{KIT}/prompts/01_init.md`.

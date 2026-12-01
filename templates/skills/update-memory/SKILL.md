@@ -1,3 +1,8 @@
+---
+name: update-memory
+description: Actualiza los ficheros de contexto (.harness/context/) al cerrar una sesión o tras un cambio significativo, dejando el estado listo para la próxima sesión.
+allowed-tools: Read, Edit, Write, Bash(git branch --show-current)
+---
 # Skill: update-memory
 > Skill AI-agnóstico — compatible con Claude, Gemini, Qwen, Kimi y cualquier agente LLM
 > Versión: 1.0
@@ -5,7 +10,7 @@
 ## Propósito
 Actualizar los ficheros de contexto del proyecto al cerrar una sesión de trabajo, dejando el estado listo para la próxima sesión.
 
-> Si se ejecutó `harness-finish.js` durante la sesión, `activeContext.md` ya fue actualizado automáticamente.
+> Si se ejecutó `harness-finish.cjs` durante la sesión, `activeContext.md` ya fue actualizado automáticamente.
 > Este skill verifica y complementa lo que el script no puede inferir (rama git, decisiones de arquitectura).
 
 ## PASO 1 — Ficheros volátiles (ejecutar siempre)
@@ -15,6 +20,7 @@ Abrir `.harness/context/activeContext.md` y actualizar:
 - **Rama Git:** resultado de `git branch --show-current`
 - **Último cambio:** descripción de lo que se hizo en esta sesión
 - **Próximo paso:** el siguiente paso lógico según el trabajo realizado
+- **En curso:** no tocar a mano; lo mantienen `harness-start.cjs` / `harness-finish.cjs` (una línea por workspace)
 - **Bloqueantes:** cualquier impedimento activo, o "Ninguno"
 - Añadir un bullet al "Resumen de última sesión" con timestamp ISO y descripción breve
 
@@ -26,9 +32,10 @@ Abrir `.harness/context/progress.md` y revisar cada módulo que cambió:
 - Actualizar el porcentaje si cambió
 
 ### 1.3 Actualizar plans-index.md
-Solo si en esta sesión se creó o completó un plan:
-- Añadir fila en "Planes activos" si hay plan nuevo
-- Mover a "Planes completados" si un plan se cerró
+Solo si en esta sesión se creó, activó o cerró una propuesta:
+- Añadir fila en "Propuestas abiertas" si hay propuesta nueva (y su bloque `###` en `STATE.md`)
+- Cambiar el estado si se aprobó o pasó a «en curso»
+- Mover a "Cerradas recientes" si se cerró: sigue «Cierre manual de una propuesta» en `docs/AGENTS_REFERENCE.md`
 
 ## PASO 2 — Ficheros estables (solo si aplica)
 
@@ -59,4 +66,4 @@ Próxima sesión comenzará en:
 ## Reglas del skill
 - Nunca borrar entradas existentes del "Resumen de última sesión" — solo añadir al principio (máx 5 entradas)
 - Nunca escribir valores reales de secrets o passwords en ningún fichero de contexto
-- Si el usuario ejecutó `harness-finish.js`, `activeContext.md` ya fue actualizado — solo verificar y completar
+- Si el usuario ejecutó `harness-finish.cjs`, `activeContext.md` ya fue actualizado — solo verificar y completar

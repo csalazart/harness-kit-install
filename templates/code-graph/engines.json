@@ -1,6 +1,6 @@
 {
   "_comment": "Motores de grafo de codigo del harness-kit. El usuario elige uno (o \"auto\": decide la IA) y queda en .harness/PROFILE.md campo \"Motor de codigo\". Solo uno a la vez.",
-  "default": "codebase-memory",
+  "default": "none",
   "engines": {
     "codebase-memory": {
       "label": "MCP `codebase-memory`",

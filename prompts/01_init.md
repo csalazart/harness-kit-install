@@ -10,6 +10,12 @@ ASUNTO: Inicializar Harness Engineering para este proyecto
 Actúa como un Harness Engineer Senior. Tu misión es analizar este proyecto
 y construir la infraestructura de control que permita ejecución autónoma y persistente.
 
+`{KIT}` es la carpeta del kit en esta máquina: el directorio padre de `prompts/` (el que
+contiene `prompts/01_init.md`, `templates/`, `rules-library/` e `info-references/`). Está
+**fuera del proyecto** y no se copia a él: lee de `{KIT}` y escribe solo en el proyecto. Si no
+puedes leer `{KIT}`, detente y pide al usuario que la ponga al alcance del agente (por ejemplo
+con la opción de directorios adicionales de su herramienta).
+
 ## FASE A — Descubrimiento (haz esto PRIMERO)
 
 Antes de crear nada, necesito que entiendas el proyecto completamente.
@@ -19,25 +25,29 @@ Sigue este orden:
    En el **~90-98% de los casos no habrá ningún harness previo** — este paso tiene que
    funcionar bien en terreno virgen, no solo detectar instalaciones ya hechas.
 
-   a) **Detección de estado previo** — comprueba si ya existen `.harness/`,
-      `.mcp.json`, `.harness/PROFILE.md`. **Si `PROFILE.md`
-      existe, lee su campo `Kit-Version` primero — es la fuente de verdad
-      explícita, no adivines la versión por qué ficheros hay o faltan.** Si
-      `Kit-Version` es menor que 1.4.0 (primer release con `PROFILE.md` y
-      perfilado; las versiones 1.4.x y posteriores no requieren upgrade), este proyecto
-      necesita un upgrade dirigido, no una instalación nueva — detente y dilo
-      (el mecanismo concreto depende de qué versión declare; hoy solo existe
-      el camino v3→v4 (1.3→1.4) documentado abajo). Si `PROFILE.md` no existe todavía,
-      no hay sello que leer — usa los heurísticos de abajo, que son los que
-      cubren toda instalación anterior a que este campo empezara a existir.
+   a) **Detección de estado previo** — decide el modo **por presencia de ficheros**,
+      no por la versión: comprueba `.harness/`, `.harness/PROFILE.md`, `init.js` / `init.cjs`
+      y los rasgos del modo actualización (sección «MODO ACTUALIZACIÓN», al final de este
+      prompt). `Kit-Version` es solo informativo: el modo actualización no lo toca.
       Reporta cuál de estos casos aplica antes de continuar:
-      - Ninguno existe → caso dominante, instalación desde cero.
+      - **Sin `.harness/PROFILE.md` y sin `.harness/`** → caso dominante, instalación
+        normal desde cero (si hay ficheros del kit previos, haz antes la copia de seguridad de
+        la sección «Copia de seguridad previa»).
       - `.harness/` existe sin `PROFILE.md` → instalación del kit v3 (1.3). **No
         continúes con este prompt.** Dilo explícitamente y ofrece ejecutar
-        `prompts/07_upgrade_v3_to_v4.md` en su lugar — ese prompt extrae y
+        `{KIT}/prompts/07_upgrade_v3_to_v4.md` en su lugar — ese prompt extrae y
         respalda el `STATE.md`/`context/`/`rules/`/`llm-wiki/` existentes
-        antes de tocar nada, cosa que este prompt (`01_init.md`) no hace. No
-        asumas que puedes sobrescribir la instalación v3.
+        antes de tocar nada. No asumas que puedes sobrescribir la instalación v3.
+      - **Con `PROFILE.md` y sin `init.js` ni `init.cjs`** → instalación normal que
+        respeta lo existente: copia de seguridad previa y, en cada sección que cree un
+        fichero que ya existe, analízalo y complétalo en vez de sobrescribirlo.
+      - **Con `PROFILE.md` e `init.js`/`init.cjs` y `Kit-Version` menor que 1.4.0** → detente
+        y dilo: es un caso que no se espera (el sello nace en 1.4.0); pregunta al usuario.
+      - **Con `PROFILE.md` e `init.*`, sin ningún rasgo S1–S3 activo** → informa
+        «nada que ajustar» y **detente**.
+      - **Con `PROFILE.md` e `init.*` y algún rasgo S1–S3 activo** → **modo actualización**:
+        salta a la sección «MODO ACTUALIZACIÓN» y no ejecutes el resto de este prompt (el
+        modo es autocontenido: pasos S1 a S5).
       - Hay artefactos de un grafo de conocimiento de versiones anteriores del
         kit (carpeta de salida del grafo, su fichero de exclusiones, scripts de
         consulta/actualización) → ya no forman parte del kit. Repórtalos y
@@ -45,14 +55,15 @@ Sigue este orden:
         cuenta) o los elimina; no los integres en la instalación.
       - **Ecosistema equivalente bajo otro nombre o nivel** — no te fíes solo de
         los nombres exactos de arriba. Busca también: `.agent/` (u otra carpeta
-        de convención distinta) con su propio `init.js`, `AGENTS.md`/`CLAUDE.md`/
-        `GEMINI.md`, skills propias o un `.mcp.json` ya configurado; o un
+        de arnés de convención distinta) acompañada de su propio `init.js`/`init.cjs` o scripts de sesión, o un
         `.harness/` real que vive en un nivel de carpeta distinto al que estás
         analizando (monorepo donde el `.git/` de verdad está uno o más niveles
-        por encima o por debajo). Si encuentras esto, trátalo igual que el caso
+        por encima o por debajo). Si encuentras otro arnés activo o en otro nivel, trátalo igual que el caso
         "`.harness/` sin `PROFILE.md`": repórtalo explícitamente y pregunta cómo
         proceder — nunca asumas que es terreno virgen solo porque no se llama
-        `.harness/` o no está en la raíz que te pidieron analizar.
+        `.harness/` o no está en la raíz que te pidieron analizar. En cambio, un `CLAUDE.md`, `GEMINI.md`,
+        `.claude/settings.json` o `.mcp.json` suelto **sin** carpeta ni scripts de otro arnés es un proyecto
+        existente normal (*brownfield*): continúa y fusiónalos sin sobrescribirlos en la Fase C.
 
    b) **Conteo automático de código fuente** — cuenta los ficheros de código
       (extensiones: `.ts .tsx .js .jsx .mjs .cjs .vue .py .sol .rs .go .php
@@ -107,13 +118,14 @@ Sigue este orden:
    - package.json / pnpm-lock.yaml / package-lock.json → stack y gestor de paquetes
    - Estructura de carpetas con `ls` o `tree`
 
-2. **Revisión de Gestor de Paquetes (MUY IMPORTANTE):**
-   - Si el proyecto no tiene gestor de paquetes inicializado, asume `pnpm` por defecto.
+2. **Revisión de Gestor de Paquetes Node/JS (MUY IMPORTANTE si el proyecto usa JS/TS o Node):**
+   - Si el proyecto **no** usa JavaScript/TypeScript ni Node.js (p. ej. Rust, Python, Go o PHP puros sin `package.json`), **no** ejecutes `pnpm init`; usa el gestor nativo del stack en `init.cjs` / `init.sh`. Node solo ejecutará los scripts `.cjs` del arnés (sin dependencias externas).
+   - Si es un proyecto JS/TS nuevo desde cero sin `package.json`, verifica primero `pnpm --version` y ejecuta `pnpm init` por defecto.
    - Si detectas `package-lock.json` o uso de `npm`, haz una pausa para advertir al usuario: "He detectado el uso de npm. Por razones de seguridad, rapidez y eficiencia de almacenamiento, este harness recomienda fuertemente migrar a pnpm."
    - Pregunta al usuario qué desea hacer:
-     a) Migrar a pnpm ahora mismo antes de continuar.
-     b) Continuar con la inicialización y crear una tarea prioritaria para que un agente realice la migración después.
-     c) Mantener npm (en cuyo caso, se adaptará el arnés para usar npm).
+     a) Migrar a pnpm ahora mismo antes de continuar (verifica `pnpm --version`, ejecuta `pnpm import` para conservar versiones exactas, elimina `package-lock.json`, ejecuta `pnpm install` y comprueba los tests existentes antes de seguir).
+     b) Continuar con la inicialización usando `npm` temporalmente en `init.cjs` y crear una tarea prioritaria en `STATE.md` para que un agente realice la migración después.
+     c) Mantener `npm` (en cuyo caso, se adaptará el bloque de stack de `init.cjs` y `techContext.md` para usar `npm`).
    - Espera su decisión antes de generar los ficheros.
 
 3. Si NO encuentras suficiente información para responder estas preguntas,
@@ -127,7 +139,7 @@ Sigue este orden:
    f) ¿Cuál es el estado actual? (idea, en desarrollo, en producción)
    g) ¿Qué es lo más urgente o bloqueante ahora mismo?
 
-3. NO ASUMAS nada que no puedas leer en los ficheros. Pregunta si no sabes.
+4. NO ASUMAS nada que no puedas leer en los ficheros. Pregunta si no sabes.
 
 ## FASE B — Análisis (después del descubrimiento)
 
@@ -146,13 +158,15 @@ Una vez que tengas suficiente contexto, produce:
 
    | Ficheros de código | Perfil | Motor de código |
    | --- | --- | --- |
-   | 0 – 20 (o predomina infraestructura/configuración, ver 0.d) | **DOC**   | ninguno (`none`): el código se lee directamente con Grep/Read |
-   | 21 – 100  | **MIXTO** | opcional (`codebase-memory` o `codegraph`, vía MCP) |
-   | > 100     | **CODE**  | obligatorio (`codebase-memory` o `codegraph`, vía MCP) |
+   | 0 – 20 (o predomina infraestructura/configuración, ver 0.d) | **DOC**   | no se recomienda: el código se lee directamente con Grep/Read |
+   | 21 – 100  | **MIXTO** | opcional |
+   | > 100     | **CODE**  | recomendado, pero opcional |
 
-   El conocimiento (documentación, `.harness/`, `docs/`, `plan/`) no se indexa en
-   ningún perfil: se consulta con `.harness/context/index.md`, el cerebro OKF si
-   está instalado (harness-okf, opcional) y Grep/Read.
+   En todos los perfiles el motor de código es **opcional** y la base es Grep/Glob/Read: el
+   harness funciona igual sin él. El conocimiento (documentación, `.harness/`, `docs/`, `plan/`)
+   se consulta con `.harness/context/index.md`, el cerebro OKF si está instalado (harness-okf,
+   opcional) y Grep/Read; para documentos hay sugerencias opcionales en
+   `{KIT}/docs/busqueda/INDEX.md` (`codebase-memory`, `qmd`).
 
    Muestra el conteo, el perfil propuesto y el desglose por extensión.
    **Espera confirmación del usuario** — puede corregir el perfil si conoce
@@ -169,10 +183,17 @@ Una vez que tengas suficiente contexto, produce:
    Recomienda instalarlo solo si el proyecto tiene más de 50 ficheros o usa
    TypeScript/Python con imports por alias.
 
-   **6.b Motor del grafo de código (solo perfiles CODE y MIXTO-con-MCP):**
+   **6.b Motor de código (OPCIONAL, cualquier perfil):**
 
-   El grafo de código lo indexa uno de dos motores, **nunca los dos a la vez**
-   (duplicarían herramientas y coste de contexto):
+   Pregunta **una sola vez**: «¿Quieres un motor de búsqueda de código? Es opcional y mejora el
+   rendimiento en proyectos grandes; sin él se busca con Grep/Glob/Read. Las guías de
+   instalación, configuración y uso están en `{KIT}/docs/busqueda/INDEX.md`». **Respuesta por
+   defecto: no** (motor `none`). Si es que no, anota `Motor de código: none` y omite el resto de
+   6.b y la sección 3.5.2. No instales nada sin confirmación. Si es que sí:
+
+   El código lo indexa **un solo** motor, **nunca los dos a la vez**
+   (duplicarían herramientas y coste de contexto). Recomendados para código: `codegraph` y
+   `codebase-memory`; para documentos, `codebase-memory` y `qmd` (sugerencias, ver el índice):
 
    | Motor | Qué es | Superficie MCP | Cómo se instala |
    | --- | --- | --- | --- |
@@ -180,7 +201,7 @@ Una vez que tengas suficiente contexto, produce:
    | `codegraph` | CLI npm `@colbymchenry/codegraph`; índice SQLite en `.codegraph/`; devuelve fuente + rutas de llamada + radio de impacto | 1 herramienta por defecto (`codegraph_explore`) | `pnpm`/`npm` global (§3.5.2-B) |
 
    Pregunta al usuario cuál quiere: **`codebase-memory`**, **`codegraph`** o **`auto`**
-   (por defecto `auto`: decides tú). Si el perfil es DOC, el motor es `none` y no se pregunta.
+   (por defecto `auto`: decides tú).
 
    Con **`auto`**, decide aplicando estos criterios EN ORDEN y registra el motivo:
 
@@ -188,7 +209,7 @@ Una vez que tengas suficiente contexto, produce:
       proyecto en codebase-memory) → conserva ese; no cambies de motor sin que lo pidan.
    2. **Cobertura de lenguaje:** el lenguaje principal debe estar soportado. codegraph publica
       34 lenguajes; en codebase-memory Solidity y Vue SFC no están confirmados
-      (`info-references/`). Si solo uno cubre el lenguaje principal → ese.
+      (`{KIT}/info-references/`). Si solo uno cubre el lenguaje principal → ese.
    3. **Coste de contexto:** perfil MIXTO o contexto ajustado → codegraph (1 herramienta) o
       codebase-memory con `--tool-profile=scout`.
    4. **Profundidad estructural:** si el proyecto exige trazado exacto de llamadas, código
@@ -206,44 +227,53 @@ Muéstrame este análisis y espera mi confirmación antes de continuar.
 
 ## FASE C — Construcción (solo después de mi OK)
 
+**Antes de crear o modificar nada:** si el proyecto ya tiene algo de lo que este prompt instala o
+edita, haz la «Copia de seguridad previa» (sección al final de este prompt). Con terreno virgen no
+hay copia.
+
 Crea los siguientes ficheros de control adaptados a ESTE proyecto específico:
 
 ### 1. CLAUDE.md (si no existe o necesita actualización)
 No lo copies a mano: `CLAUDE.md` (y `GEMINI.md` y demás ficheros de instrucciones por agente) se
-generan en la Sección 5 con `scripts/harness-merge-instructions.js`, a partir de
-harness-kit-install/templates/CLAUDE.md.template, sin pisar lo que el proyecto ya tenga.
-Aquí solo reúne los datos del proyecto (descripción, stack, comandos, restricciones) y,
-una vez creado, rellena con ellos los huecos `{{...}}` que quedan FUERA de las marcas
-`<!-- harness-kit:ID -->`.
+generan en la Sección 5 con `scripts/harness-merge-instructions.cjs`, a partir de
+`{KIT}/templates/CLAUDE.md.template`, sin pisar lo que el proyecto ya tenga.
+Aquí solo reúne los datos no derivables del proyecto (descripción breve en 1-2 líneas, stack conciso,
+restricciones propias del proyecto y notas de dominio; sin árbol de directorios ni duplicar los scripts
+de `package.json`/`Makefile`, que viven en `.harness/context/techContext.md`) y, una vez creado en la Sección 5, rellena
+con ellos los huecos `{{...}}` que quedan FUERA de las marcas `<!-- harness-kit:ID -->`.
 
 ### 2. .harness/STATE.md
-Inicia el `STATE.md` copiando la plantilla `harness-kit-install/templates/STATE.md.template`.
-Rellena la sección "Backlog de Tareas" con las tareas identificadas en tu análisis de la Fase B.
+Inicia el `STATE.md` copiando la plantilla `{KIT}/templates/STATE.md.template` y sustituyendo `{{PROJECT_NAME}}` y `{{DATE}}`.
+Rellena la sección "Backlog de Tareas" con las tareas identificadas en tu análisis de la Fase B,
+agrupadas por propuesta (`### <ID> — <nombre> · <estado> · [plan](…)`, IDs con prefijo `<ID>-T1`)
+y las tareas pequeñas en `### Sueltas`. El ejemplo `ABC` de la plantilla está en un bloque de código (no cuenta como tarea): puedes conservarlo o borrarlo.
 
-### 3. Scripts de Mantenimiento y Automatización
-Crea la carpeta `scripts/` en la raíz.
-Copia `harness-kit-install/templates/harness-start.js.template` a `scripts/harness-start.js`
-Copia `harness-kit-install/templates/harness-finish.js.template` a `scripts/harness-finish.js`
-Copia `harness-kit-install/templates/harness-link-skills.js.template` a `scripts/harness-link-skills.js`
-Copia `harness-kit-install/templates/harness-merge-instructions.js.template` a `scripts/harness-merge-instructions.js`
-Copia `harness-kit-install/templates/harness-agents.json` a `scripts/harness-agents.json` (matriz de agentes que leen los dos scripts anteriores — déjalo junto a ellos)
+Crea `.harness/plans/` y `.harness/logs/plans/` (aquí van los planes cerrados) y copia `{KIT}/templates/plans/plan.md.template` a
+`.harness/plans/_plantilla.md` (plantilla de propuesta: cabecera con ID y estado + `## Tareas`).
+Si la Fase B identificó un trabajo grande, créalo ya como su primera propuesta.
 
-> Si `package.json` declara `"type": "module"`, usa extensión `.cjs` en vez de
-> `.js` para estos ficheros — `harness-start`, `harness-finish`, `harness-link-skills` y
-> `harness-merge-instructions` (mismo motivo que la Sección 7 explica para `init.js`).
+### 3. Scripts de Mantenimiento y Automatización (.cjs universales)
+Crea la carpeta `scripts/` en la raíz. Todos los scripts Node.js del arnés usan extensión **`.cjs`** siempre (funcionan de forma idéntica tanto en proyectos CommonJS como en `"type": "module"` ESM, sin bifurcaciones):
+Copia `{KIT}/templates/harness-start.cjs.template` a `scripts/harness-start.cjs` y sustituye `{{PROJECT_NAME}}` por el nombre real del proyecto.
+Copia `{KIT}/templates/harness-finish.cjs.template` a `scripts/harness-finish.cjs` y sustituye `{{PROJECT_NAME}}` por el nombre real del proyecto.
+Copia `{KIT}/templates/harness-lib.cjs.template` a `scripts/harness-lib.cjs` (módulo común de `harness-start.cjs`, `harness-finish.cjs` e `init.cjs`).
+Copia `{KIT}/templates/harness-link-skills.cjs.template` a `scripts/harness-link-skills.cjs` (copiador de skills hacia el agente activo).
+Copia `{KIT}/templates/harness-merge-instructions.cjs.template` a `scripts/harness-merge-instructions.cjs`.
+Copia `{KIT}/templates/harness-agents.json` a `scripts/harness-agents.json` (matriz de agentes que leen los dos scripts anteriores — déjalo junto a ellos).
+Crea `.harness/kit-templates/` con **solo** estas plantillas **sin renderizar** (conserva intactos todos sus placeholders `{{PROJECT_NAME}}`, `{{CODE_GRAPH_ROUTING}}`, etc., porque `harness-merge-instructions.cjs --sync` las usa como fuente después de instalar y el kit externo no se queda en el proyecto): `AGENTS.md.template`, `AGENT_POINTER.md.template`, `CLAUDE.md.template`, `GEMINI.md.template` y `code-graph/engines.json`, más, para cada motor de `{KIT}/templates/code-graph/` (`codebase-memory`, `codegraph`, `none`), su `routing.md` y su `maintenance.md` (no sus `mcp.json`). Copia las rutas relativas tal cual desde `{KIT}/templates/`.
 
-*   **Scripts de Soporte del motor de código** (`codebase-memory` o `codegraph`; solo perfiles CODE y MIXTO-con-MCP):
-    Copia `harness-kit-install/templates/index-code.ps1.template` a `scripts/index-code.ps1`
-    Copia `harness-kit-install/templates/index-code.sh.template` a `scripts/index-code.sh`
+*   **Scripts de Soporte del motor de código** (`codebase-memory` o `codegraph`; solo si el usuario eligió un motor):
+    Copia `{KIT}/templates/index-code.ps1.template` a `scripts/index-code.ps1` (sustituye `{{PROJECT_NAME}}`)
+    Copia `{KIT}/templates/index-code.sh.template` a `scripts/index-code.sh` (sustituye `{{PROJECT_NAME}}`)
 
 ### 3.5. Instalación del motor de código (según perfil)
 
-Este harness separa dos dominios. El CÓDIGO lo indexa el motor elegido en la Fase B.6.b
-(`codebase-memory-mcp` o `codegraph`) en los perfiles CODE y MIXTO-con-MCP; en DOC no hay
-motor y el código se lee directamente con Grep/Read. El CONOCIMIENTO (documentación + memoria
+Este harness separa dos dominios. El CÓDIGO lo indexa, **solo si el usuario lo quiso** en la
+Fase B.6.b, el motor elegido (`codebase-memory-mcp` o `codegraph`); sin motor el código se
+lee directamente con Grep/Read. El CONOCIMIENTO (documentación + memoria
 del harness) no se indexa: se consulta con `.harness/context/index.md`, el cerebro OKF si está
 instalado (harness-okf) y Grep/Read. El perfil decidido en la Fase B determina qué se instala;
-el paso 3.5.0 es obligatorio en todos los perfiles.
+el paso 3.5.0 es obligatorio en todos los perfiles (con `Motor de código: none` si no hay motor).
 
 > La numeración salta de 3.5.0 a 3.5.2 a propósito: otros documentos del kit citan
 > §3.5.2 y §3.5.2-B.
@@ -251,16 +281,16 @@ el paso 3.5.0 es obligatorio en todos los perfiles.
 #### 3.5.0 — Registrar el perfil
 
 Crea `.harness/PROFILE.md` copiando
-`harness-kit-install/templates/PROFILE.md.template` y rellena: **Kit-Version (1.5.0, fijo
+`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.6.0, fijo
 para esta versión del kit)**, perfil (DOC/MIXTO/CODE), conteo de ficheros de
 código, fecha, **motor de código** (`codebase-memory` | `codegraph` | `none`) con su selección
 (`usuario`/`auto`) y motivo, y si el MCP se instala o no y por qué.
 
-> Este fichero NO es opcional. `init.js`/`init.sh` lo leen para saber qué
-> verificar. Sin él no se puede distinguir "el MCP no está porque el perfil es
-> DOC" de "el MCP no está porque la instalación falló".
+> Este fichero NO es opcional. `init.cjs`/`init.sh` lo leen para saber qué
+> verificar. Sin él no se puede distinguir "el MCP no está porque el motor es
+> `none`" de "el MCP no está porque la instalación falló".
 
-#### 3.5.2 — Motor de código (solo perfiles CODE y MIXTO-con-MCP)
+#### 3.5.2 — Motor de código (solo si el usuario eligió uno en 6.b)
 
 > Los pasos a–g de esta sección son para el motor **`codebase-memory`**. Si el motor elegido es
 > **`codegraph`**, salta a **3.5.2-B** (más abajo). Si es `none`, omite todo 3.5.2.
@@ -277,7 +307,7 @@ b) Si no lo está, **no ejecutes el instalador oficial. Instala el binario a man
    > releases publicados pueden ignorar esos flags en silencio y configurar
    > 8-9 agentes globalmente (Claude Code, Gemini CLI, VS Code, Cursor, etc.)
    > pese a habérselo pedido explícitamente. Detalle verificado en
-   > `info-references/codebase-memory-mcp-referencia.md`.
+   > `{KIT}/info-references/codebase-memory-mcp-referencia.md`.
 
    **Instalación manual (dos comandos, cero escrituras de configuración):**
 
@@ -298,10 +328,10 @@ b) Si no lo está, **no ejecutes el instalador oficial. Instala el binario a man
    > Si en algún momento hay que comprobar el estado de configuración de
    > agentes, el único comando seguro es `codebase-memory-mcp install --dry-run -n`.
    > Para revertir una instalación accidental, ver el procedimiento de limpieza
-   > por fichero en `info-references/codebase-memory-mcp-referencia.md`.
+   > por fichero en `{KIT}/info-references/codebase-memory-mcp-referencia.md`.
 
 c) Crea o **fusiona** `.mcp.json` en la raíz desde
-   `harness-kit-install/templates/.mcp.json.template`. Si ya existe, **añade la
+   `{KIT}/templates/.mcp.json.template`. Si ya existe, **añade la
    entrada conservando los servidores existentes** — nunca sobrescribas el
    fichero.
 
@@ -310,29 +340,7 @@ c) Crea o **fusiona** `.mcp.json` en la raíz desde
    > y el servidor no arranca. Valida siempre:
    > `node -e "JSON.parse(require('fs').readFileSync('.mcp.json','utf8'))"`
 
-d) Pide al usuario que reinicie el agente y verifique con `/mcp` que
-   `codebase-memory` aparece.
-
-e) **Mide el coste de contexto.** Pide `/context` antes y después. Anota el
-   delta en `.harness/PROFILE.md`. Si el perfil es MIXTO y el delta resulta
-   desproporcionado, propón desinstalar y quedarse sin motor (lectura directa
-   con Grep/Read).
-
-f) Indexa el código y aplica la **PUERTA DE CALIDAD**:
-
-   | Métrica | Esperado | Alarma |
-   | --- | --- | --- |
-   | Ficheros indexados | del orden del conteo de la Fase A/B | > 10× → entran dependencias |
-   | Tiempo | segundos | minutos → ídem |
-
-   Si entran dependencias: `delete_project` y reindexar apuntando a las
-   carpetas de fuentes concretas.
-
-g) Verifica que el lenguaje principal se parsea de verdad:
-   `search_graph("<símbolo real conocido del proyecto>")`.
-   Solidity, Vue SFC y los imports remotos de Deno son casos donde la
-   cobertura no está garantizada — si falla, anótalo en `.harness/PROFILE.md`
-   y cubre ese lenguaje con Grep/Read.
+d) **Verificación diferida al cierre (Fase D, paso 4):** **NO pidas reiniciar el agente ahora** para no cortar la Fase C a medias. Una vez completados los pasos hasta la Fase D (con el esqueleto ya verificado y commiteado), pedirás reiniciar el agente para comprobar `/mcp` (`codebase-memory`), medir el delta de `/context` en `.harness/PROFILE.md`, ejecutar la **PUERTA DE CALIDAD** de indexación (ficheros indexados del orden del conteo de Fase A/B; si > 10× entran dependencias → `delete_project` y reindexar fuentes) y verificar un símbolo real con `search_graph("<símbolo real conocido del proyecto>")` (si Solidity, Vue SFC o Deno remoto no se parsean, anótalo en `.harness/PROFILE.md` y cubre ese lenguaje con Grep/Read).
 
 #### 3.5.2-B — CodeGraph (solo si el motor elegido es `codegraph`)
 
@@ -356,7 +364,7 @@ b) Si no lo está, instálalo con el gestor del proyecto (pnpm por defecto en es
    > agentes, que ejecute él `codegraph install --target <agente> --yes` y revise qué cambia.
 
 c) Crea o **fusiona** `.mcp.json` en la raíz desde
-   `harness-kit-install/templates/code-graph/codegraph/mcp.json` (`command: codegraph`,
+   `{KIT}/templates/code-graph/codegraph/mcp.json` (`command: codegraph`,
    `args: ["serve", "--mcp"]`). Conserva los servidores existentes; nunca sobrescribas el fichero.
    Valídalo como en 3.5.2 c).
 
@@ -369,38 +377,32 @@ d) **Inicializa el índice UNA vez**, desde la raíz Git del proyecto (nunca en 
    worktree, y `.codegraph/.gitignore` se des-ignora a sí mismo, así que aparecería como no
    rastreado. Si el proyecto no es un repo Git, `git init` primero, con el consentimiento del usuario.
 
-e) Pide al usuario que reinicie el agente y verifique con `/mcp` que `codegraph` aparece
-   (herramienta `codegraph_explore`).
+e) **Verificación diferida al cierre (Fase D, paso 4):** **NO pidas reiniciar el agente ahora** para no interrumpir la Fase C. Puedes validar ya desde terminal `codegraph status` (ficheros indexados del orden del conteo de la Fase A/B; si > 10× entran dependencias, revisa la exclusión). Tras completar el commit de la Fase D, pedirás reiniciar el agente para comprobar `/mcp` (`codegraph` / `codegraph_explore`), anotar el delta de `/context` en `.harness/PROFILE.md` y ejecutar una consulta real con `codegraph_explore` sobre un símbolo conocido (si el lenguaje principal no se parsea, anótalo en `.harness/PROFILE.md` y valora cambiar a `codebase-memory` o cubrirlo con Grep/Read).
 
-f) **Mide el coste de contexto** (`/context` antes y después) y anótalo en `.harness/PROFILE.md`.
-
-g) **PUERTA DE CALIDAD:** `codegraph status` (ficheros indexados del orden del conteo de la
-   Fase A/B; > 10× → entran dependencias, revisa la exclusión) y una consulta real con
-   `codegraph_explore` sobre un símbolo conocido del proyecto. Si el lenguaje principal no
-   se parsea, anótalo en `.harness/PROFILE.md` y valora cambiar de motor (`codebase-memory`)
-   o cubrir ese lenguaje con Grep/Read.
-
-> **Cambiar de motor más adelante:** edita el campo `Motor de código` de `.harness/PROFILE.md`,
-> deja en `.mcp.json` solo el servidor del motor nuevo, ejecuta
-> `node scripts/harness-merge-instructions.js --sync` (recompone el enrutamiento de `AGENTS.md`)
-> y `index-code`.
+> **Cambiar de motor más adelante:** sigue la guía del motor en `{KIT}/docs/busqueda/`
+> (`INDEX.md` explica los tres pasos: instalarlo, anotar `Motor de código` en `.harness/PROFILE.md`
+> y recomponer las instrucciones con `harness-merge-instructions.cjs --sync`).
 
 > Nota: `codebase-memory-mcp` es un binario estático sin runtime; `codegraph` se instala con
 > npm/pnpm. Son independientes entre sí.
 
-### 4. Entorno de Agentes (.harness/)
+### 4. Entorno de Agentes (.harness/ y carpeta raíz del agente activo)
 Crea las siguientes carpetas para la arquitectura Task-Driven:
 - `.harness/workspaces/` (Aquí se crearán las oficinas de trabajo temporal)
 - `.harness/logs/` (Aquí se guardarán las sesiones históricas)
 - `.harness/rules/` (Reglas por módulo del proyecto)
+- `.harness/context/` (Memoria de sesión y contexto técnico del proyecto)
+- `.harness/skills/` (Fuente canónica en Git de todos los skills del arnés)
+
+Crea **también ahora** (antes de la Sección 5) la carpeta raíz del agente IA que está ejecutando esta instalación si aún no existe, según el campo `detect` de `scripts/harness-agents.json` (p. ej. `.claude/`, `.gemini/`, `.opencode/`, `.cursor/`, `.qwen/`, `.codex/`, `.kilocode/` o `.kimi-code/`). Así tanto la fusión de instrucciones (Sección 5) como la copia de skills (Sección 10) detectarán automáticamente tu agente de forma simétrica. **No crees `.agents/`** (el kit ya no usa esa carpeta). Si no sabes con certeza qué agente eres, no crees carpeta de agente y pásale `--agents=<tu-id>` si el usuario te lo indica.
 
 ### 5. Documentación y Reglas Técnicas
-Genera `AGENTS.md` y los ficheros de instrucciones de cada agente con el script de fusión
+Genera `AGENTS.md` y los ficheros de instrucciones de cada agente detectado con el script de fusión
 (NO copies las plantillas a mano):
 
 ```bash
-node scripts/harness-merge-instructions.js --dry-run --sync --var PROJECT_NAME="<nombre>"   # ver qué haría
-node scripts/harness-merge-instructions.js --sync --agents=<tu-id> --var PROJECT_NAME="<nombre>"
+node scripts/harness-merge-instructions.cjs --dry-run --sync --var PROJECT_NAME="<nombre>"   # ver qué haría
+node scripts/harness-merge-instructions.cjs --sync --var PROJECT_NAME="<nombre>"
 ```
 
 Las partes de `AGENTS.md` que dependen del grafo de código (enrutamiento de las preguntas de
@@ -412,119 +414,119 @@ su propio fichero (`CLAUDE.md`, `GEMINI.md`, `QWEN.md`…; la lista y los ids es
 `scripts/harness-agents.json`). Cada sección que gestiona el kit va entre marcas
 `<!-- harness-kit:ID -->` … `<!-- harness-kit:ID end -->`:
 
-- El fichero **no existe** → se crea desde la plantilla.
+- El fichero **no existe** → se crea desde la plantilla. Una vez creado `CLAUDE.md` (o `GEMINI.md`), rellena los huecos `{{...}}` que quedan **fuera** de las marcas `<!-- harness-kit:ID -->` con los datos recopilados en la Sección 1.
 - El fichero **ya existe** → solo se añaden o actualizan los bloques con marcas. Todo lo demás
   es del proyecto y no se toca (p. ej. `## Cerebro OKF` de harness-okf). Antes de modificarlo se
   guarda copia en `.harness/backups/`.
 - Ya trae las secciones del kit **sin marcas** (instalación anterior) → el script avisa y no
   las duplica. Enséñale el aviso al usuario y, si confirma, ejecuta de nuevo con `--adopt` para
-  envolverlas en marcas.
+  envolverlas en marcas (advirtiéndole de que `--adopt` sustituye las secciones reconocidas por la plantilla actual, conservando copia en `.harness/backups/`).
 - Un bloque **editado a mano** se respeta y se avisa; `--force` solo si el usuario lo pide.
 - Las marcas descuadradas o duplicadas detienen la fusión de ese fichero sin escribir nada:
   corrígelas a mano y repite.
 Crea la carpeta `docs/` en la raíz (si no existe) y copia:
-- `harness-kit-install/templates/docs/AGENTS_REFERENCE.md.template` a `docs/AGENTS_REFERENCE.md`
-- `harness-kit-install/templates/docs/KNOWLEDGE_GRAPHS.md.template` a `docs/KNOWLEDGE_GRAPHS.md`
-- Si el perfil es CODE o MIXTO-con-MCP, copia también
-  `harness-kit-install/templates/skills/doc-code-audit/SKILL.md` a
-  `.claude/skills/doc-code-audit/SKILL.md` y `.agents/skills/doc-code-audit/SKILL.md`
+- `{KIT}/templates/docs/AGENTS_REFERENCE.md.template` a `docs/AGENTS_REFERENCE.md` (sustituye `{{PROJECT_NAME}}` si aparece)
 
-> ⚠️ **Si ya existe un docs/AGENTS_REFERENCE.md o docs/KNOWLEDGE_GRAPHS.md en el proyecto: FUSIONA, nunca sobrescribas.**
+> ⚠️ **Si ya existe un docs/AGENTS_REFERENCE.md en el proyecto: FUSIONA, nunca sobrescribas.**
 > Conserva al final del fichero generado cualquier sección ajena al harness-kit (por ejemplo
-> "## Cerebro OKF" de harness-okf, u otras de terceros). Estos dos ficheros aún no usan marcas.
+> "## Cerebro OKF" de harness-okf, u otras de terceros). Este fichero aún no usa marcas.
+> El kit ya no instala `docs/KNOWLEDGE_GRAPHS.md`: las guías de búsqueda viven en el kit
+> (`{KIT}/docs/busqueda/`). Si el proyecto lo tiene de una instalación anterior, déjalo y dilo.
 
 ### 6. Ficheros de rol de agentes (.harness/rules/)
-Para cada área identificada, crea el fichero de reglas en `.harness/rules/`:
-- `.harness/rules/orchestrator.md` — siempre (usa `AGENT_00_ORCHESTRATOR.template.md`)
-- `.harness/rules/{modulo}.md` — uno por área (usa `AGENT_SPECIALIST.template.md`)
-- `.harness/rules/git-reviewer.md` — siempre (copia `rules-library/agent-git-reviewer.md`)
-Copia también las reglas técnicas relevantes del stack desde `rules-library/` a `.harness/rules/`.
+Para cada área identificada, crea el fichero de reglas en `.harness/rules/` (sustituyendo los placeholders de cada plantilla):
+- `.harness/rules/orchestrator.md` — siempre (usa `{KIT}/templates/agents/AGENT_00_ORCHESTRATOR.template.md`)
+- `.harness/rules/{modulo}.md` — uno por área (usa `{KIT}/templates/agents/AGENT_SPECIALIST.template.md`)
+- `.harness/rules/git-reviewer.md` — siempre (copia `{KIT}/rules-library/agent-git-reviewer.md`)
+Copia también las reglas técnicas relevantes del stack desde `{KIT}/rules-library/` a `.harness/rules/`.
 
-### 7. init.js
-Adapta `harness-kit-install/templates/init.js.template` al stack detectado y crea `init.js` en la raíz.
+### 7. init.cjs
+Adapta `{KIT}/templates/init.cjs.template` al stack detectado (sustituyendo `{{PROJECT_NAME}}` y configurando el Bloque 4 del stack con comandos reales del proyecto) y crea `init.cjs` en la raíz. Usa siempre la extensión **`.cjs`** (compatible sin cambios tanto con CommonJS como con `"type": "module"` ESM).
 
-> ⚠️ **Comprueba `package.json` antes de nombrar el fichero.** Si declara
-> `"type": "module"`, el proyecto es ESM puro y un `init.js` con `require()`
-> falla con `ReferenceError: require is not defined in ES module scope` en
-> cuanto se ejecuta. En ese caso, crea el fichero como `init.cjs` en su lugar
-> (mismo contenido de la plantilla, solo cambia la extensión) y usa `node
-> init.cjs` en el resto de esta guía y en `AGENTS.md`. Aplica el mismo
-> criterio a `scripts/harness-start.js`/`harness-finish.js`/
-> `harness-link-skills.js` si el proyecto es ESM.
+No ejecutes `node init.cjs` todavía: requiere `.harness/context/projectbrief.md` y los skills copiados al agente activo (Secciones 9 y 10); la verificación completa se ejecuta en la Sección 12 al cerrar la Fase C.
 
-Verifica que al ejecutar `node init.js` (o `node init.cjs`, según lo anterior) termina con `[HARNESS OK]` antes de continuar.
-
-> **Nota sobre verificación del entorno:** Se recomienda `init.js` (Node.js, cross-platform).
-> Existe también `harness-kit-install/templates/init.sh.template` como alternativa para entornos
+> **Nota sobre verificación del entorno:** Se recomienda `init.cjs` (Node.js, cross-platform).
+> Existe también `{KIT}/templates/init.sh.template` como alternativa para entornos
 > Bash puros (Linux/Mac sin Node). Usa el que corresponda al entorno del proyecto.
 
 ### 8. Scaffold de carpetas
-Crea la estructura de carpetas vacías del proyecto (con .gitkeep).
+Si el proyecto empieza desde cero, crea la estructura de carpetas vacías acordada (con `.gitkeep`); en repositorios existentes con código ya estructurado, respeta su árbol actual sin añadir carpetas vacías innecesarias.
 
-### 9. Enlace de Skills al agente IA activo
+### 9. Capa de contexto (.harness/context/), índice y skills canónicos (.harness/skills/)
 
-**Paso 9.1 — Crear las carpetas del agente activo**
+A partir de las plantillas de `{KIT}/templates/context/` (sustituyendo siempre `{{PROJECT_NAME}}` y `{{DATE}}`) y de los datos descubiertos en las Fases A y B (si falta contexto de negocio o entorno, apóyate en las preguntas de Nivel 6 de `{KIT}/questionnaire/project_discovery.md`), genera los ficheros en `.harness/context/` y `.harness/skills/` **antes** de distribuir los skills al agente activo:
 
-Tú (la IA que está ejecutando esta instalación) sabes qué modelo eres.
-Crea ahora la carpeta que te corresponde si no existe:
+**Ficheros ESTABLES** (generados una vez, raramente cambian):
 
-- Crea la carpeta raíz del agente que eres, según el campo `detect` de `scripts/harness-agents.json`
-  (p. ej. `.claude/`, `.gemini/`, `.opencode/`, `.cursor/`, `.qwen/`, `.codex/`, `.kilocode/`, `.kimi-code/`).
-- Si no sabes con certeza qué agente eres, no crees nada: el script enlazará los agentes
-  que ya existan en el proyecto, y puedes forzar uno con `--agents=<id>`.
+- `.harness/context/projectbrief.md` — problema que resuelve el proyecto, usuarios objetivo, qué queda explícitamente fuera de alcance y restricciones no negociables
+- `.harness/context/productContext.md` — problema de usuario, experiencia esperada y flujos clave
+- `.harness/context/systemPatterns.md` — stack técnico y arquitectura detectados, documentando `D001` (elección de stack)
+- `.harness/context/techContext.md` — stack, gestor de paquetes, comandos reales del proyecto y variables de entorno requeridas (nombres y propósito, nunca secretos)
 
-Además, crea **siempre** la carpeta `.agents/` independientemente del modelo.
-Es el estándar abierto que usan OpenAI, Qwen, xAI, Llama y el resto de IAs.
-Así cualquier agente futuro encontrará los skills sin configuración adicional.
+**Ficheros VOLÁTILES** (actualizados con cada tarea):
 
-```
-Carpetas a crear (las que no existan):
-  .agents/          ← SIEMPRE (estándar universal)
-  <carpeta de tu agente>   ← solo la tuya (ver harness-agents.json)
-```
+- `.harness/context/activeContext.md` — fecha actual, estado "proyecto inicializado", próximo paso desde `STATE.md`
+- `.harness/context/progress.md` — una fila por área o módulo identificado en la Fase B.2, con su estado real actual (`⬜` sin empezar, `🔄` en progreso o `✅` completado)
+- `.harness/context/plans-index.md` — vacío al inicio (tablas con "ninguno aún"), salvo la propuesta inicial si se creó
 
-**Paso 9.2 — Ejecutar el script de enlace**
+**Índice de la memoria:**
 
-Copia `harness-kit-install/templates/harness-link-skills.js.template` a `scripts/harness-link-skills.js`
-y ejecútalo:
+- `.harness/context/index.md` — crear desde `{KIT}/templates/context/index.md.template` (sustituyendo `{{PROJECT_NAME}}`): es el **mapa de la memoria** (qué fichero leer, cuándo — FAST vs FULL LOAD — y quién lo actualiza).
+
+**Skills canónicos del arnés (en `.harness/skills/`, versionados en Git):**
+
+- `.harness/skills/load-memory/SKILL.md` — copiar desde `{KIT}/templates/skills/load-memory/SKILL.md`
+- `.harness/skills/update-memory/SKILL.md` — copiar desde `{KIT}/templates/skills/update-memory/SKILL.md`
+- Si el usuario eligió un motor de código (`codebase-memory` o `codegraph`), copia también `{KIT}/templates/skills/doc-code-audit/SKILL.md` a `.harness/skills/doc-code-audit/SKILL.md`
+
+> Cada skill es un **directorio con `SKILL.md`** (con frontmatter). Un `.md` suelto en `.harness/skills/` no lo reconoce Claude Code. Si el proyecto tiene `load-memory.md` / `update-memory.md` planos de una versión anterior, muévelos a `load-memory/SKILL.md` / `update-memory/SKILL.md` antes de ejecutar el copiador y borra los `.md` planos que hubieran quedado copiados en la carpeta del agente.
+
+Si algún dato de negocio o entorno no pudo determinarse ni fue respondido por el usuario, usa el placeholder `[pendiente de definir]` (nunca inventes datos ni dejes `{{...}}` sin sustituir en `.harness/context/`).
+
+> 💡 Si el usuario quiere además una **knowledge base de dominio** (conceptos,
+> fuentes verificadas, playbooks), instala **harness-okf** — proyecto hermano e
+> independiente que convive en `.harness/llm-wiki/` (ver su `prompts/01_init.md`).
+
+### 10. Copia de Skills al agente IA activo
+
+`.harness/skills/` es la **única fuente de verdad** en Git para los skills del arnés. Ahora que `.harness/skills/` contiene todos los skills instalados en la Sección 9 y la carpeta raíz de tu agente ya existe desde la Sección 4, ejecuta el copiador de skills:
 
 ```bash
-node scripts/harness-link-skills.js
+node scripts/harness-link-skills.cjs
 ```
 
-El script detecta los agentes presentes en el proyecto (la matriz está en
-`scripts/harness-agents.json`) y genera un symlink (o junction en Windows; copia si falla)
-desde `.harness/skills/` hacia la carpeta de skills nativa de cada uno:
+El script detecta los agentes presentes en el proyecto según `scripts/harness-agents.json`, **copia** (nunca crea symlinks ni junctions NTFS, y **no** usa `.agents/`) cada skill de `.harness/skills/` dentro de la carpeta nativa de cada agente detectado, y actualiza automáticamente el bloque `# harness-kit:skills` … `# harness-kit:skills end` en `.gitignore` para ignorar únicamente las copias gestionadas por el arnés sin ocultar skills propios que el proyecto ya tuviera en su agente:
 
-| Agente | Skills enlazados en |
-|--------|---------------------|
+| Agente | Skills copiados en (ignorados en Git) |
+|--------|---------------------------------------|
 | Claude Code | `.claude/skills/` |
 | Gemini CLI | `.gemini/skills/` |
 | OpenCode | `.opencode/skills/` |
 | Cursor | `.cursor/skills/` |
 | Qwen Code | `.qwen/skills/` |
+| Codex | `.codex/skills/` |
 | Kilo Code | `.kilocode/skills/` |
 | Kimi Code | `.kimi-code/skills/` |
-| Codex y estándar abierto | `.agents/skills/` |
 
 Opciones útiles: `--list` (qué se detecta), `--agents=cursor,qwen-code` (forzar), `--all`
-(todos), `--dry-run` (no escribe), `--copy` (copia en vez de enlace).
+(todos), `--dry-run` (no escribe).
 
-> Si en el futuro el usuario añade un nuevo agente IA al proyecto, basta con crear su
-> carpeta raíz y volver a ejecutar `harness-link-skills.js` y
-> `harness-merge-instructions.js --sync` (este último le añade su fichero de instrucciones).
+> Si en el futuro el usuario añade un nuevo agente IA al proyecto o edita un skill en `.harness/skills/`, basta con crear la carpeta raíz del agente (si es nuevo) y volver a ejecutar `harness-link-skills.cjs` y `harness-merge-instructions.cjs --sync`.
 
-### 10. Configuración de hooks e integración con IA (opcional pero recomendado)
+### 11. Configuración de hooks e integración con IA (opcional pero recomendado)
 
 **Si el proyecto usa Claude Code:**
-- Copia `harness-kit-install/templates/.claude/settings.json.template` a `.claude/settings.json`
-- Este hook ejecuta `node init.js` automáticamente en cada edición y al cerrar sesión
-- Sin el hook, AGENTS.md ya instruye a la IA que ejecute `node init.js` al arrancar (Paso 1 del Handshake)
+- Si `.claude/settings.json` **no existe**, copia `{KIT}/templates/.claude/settings.json.template` a `.claude/settings.json`.
+- Si `.claude/settings.json` **ya existe**, **fusiónalo como JSON** (nunca lo sobrescribas): conserva todas las claves previas, añade la entrada `SessionStart` (`matcher: "startup"`, comando `"node init.cjs"`) en `hooks.SessionStart` si no está ya, y une `permissions.allow` y `permissions.deny` sin duplicados. El `deny` de la plantilla es solo una red mínima (`.env`, `.env.local`, `.env.*.local`, `.env.production`, `.env.prod`); la cobertura general la da el hook `harness-guard-env` (cualquier `.env.<entorno>` y `*.env`, sin bloquear `.env.example`).
+- Este hook (`SessionStart` con `matcher: "startup"`) ejecuta `node init.cjs` automáticamente **una sola vez al abrir una sesión nueva** (ni en cada edición ni antes del commit).
+- Sin el hook, `AGENTS.md` ya instruye a la IA que ejecute `node init.cjs` una sola vez al arrancar sesión (Paso 1 del Handshake).
+
+**Barrera de credenciales en todos los agentes:** tras copiar los skills, ejecuta `node scripts/harness-link-hooks.cjs --dry-run` y, con la aprobación del usuario, sin `--dry-run`. Registra `scripts/harness-guard-env.cjs` como hook `PreToolUse`/`BeforeTool` en Claude Code, Gemini CLI y Qwen Code (fusionando su `settings.json`), como plugin en OpenCode (`.opencode/plugins/harness-guard-env.js`) y, para Codex y Kimi Code, imprime el paso manual (su configuración es de usuario o exige confiar en el proyecto). Es una barrera contra accidentes, no una frontera de seguridad.
 
 **Si el proyecto usa Gemini como IA principal o secundaria:**
 - `GEMINI.md` ya lo creó o fusionó la Sección 5. Si Gemini se añade después:
-  `node scripts/harness-merge-instructions.js --sync --agents=gemini-cli`
-- El protocolo universal sigue siendo `AGENTS.md` — `GEMINI.md` solo añade contexto Gemini-específico
+  `node scripts/harness-merge-instructions.cjs --sync --agents=gemini-cli`
+- El protocolo universal sigue siendo `AGENTS.md` — `GEMINI.md` solo añade contexto Gemini-específico.
 
 **Cualquier otra IA:**
 - OpenCode, Cursor, Codex, Kilo Code y Kimi Code leen `AGENTS.md` de forma nativa: no requieren
@@ -534,52 +536,115 @@ Opciones útiles: `--list` (qué se detecta), `--agents=cursor,qwen-code` (forza
 - Un agente que no esté en `scripts/harness-agents.json`: añade una entrada allí; el handshake
   sigue estando en `AGENTS.md` y es modelo-agnóstico.
 
-### 10. Capa de contexto (.harness/context/)
+### 12. Verificación integral del Harness (`node init.cjs`)
 
-Usando las respuestas de las preguntas 19-24 del cuestionario (o inferidas del análisis), genera los 7 ficheros en `.harness/context/`:
+Ahora que toda la estructura, instrucciones, capa de contexto y copias de skills existen, ejecuta `node init.cjs` y verifica que termina con **`[HARNESS OK]`** antes de pasar a la Fase D:
 
-**Ficheros ESTABLES** (generados una vez, raramente cambian):
-
-- `.harness/context/projectbrief.md` — usar Q19 (problema), Q20 (usuarios), Q21 (fuera de alcance), Q22 (restricciones)
-- `.harness/context/productContext.md` — usar Q19 (problema), Q20 (usuarios)
-- `.harness/context/systemPatterns.md` — usar el stack técnico detectado, documentar D001 (elección de stack)
-- `.harness/context/techContext.md` — usar el stack, comandos del proyecto, Q24 (variables de entorno)
-
-**Ficheros VOLÁTILES** (actualizados con cada tarea):
-
-- `.harness/context/activeContext.md` — fecha actual, estado "proyecto inicializado", próximo paso desde STATE.md
-- `.harness/context/progress.md` — una fila por módulo respondido en Q23, todos con ⬜ (sin empezar) al inicio
-- `.harness/context/plans-index.md` — vacío al inicio (tablas con "ninguno aún")
-
-**Skills AI-agnósticos:**
-
-- `.harness/skills/load-memory.md` — copiar desde `harness-kit-install/templates/skills/load-memory.md`
-- `.harness/skills/update-memory.md` — copiar desde `harness-kit-install/templates/skills/update-memory.md`
-
-Si alguna pregunta (19-24) no fue respondida, usar el placeholder `[pendiente de definir]`.
-
-Verificar que `node init.js` muestra:
 ```
 ✅  Existe .harness/context/projectbrief.md
 ℹ️   context/activeContext.md presente ✅
 ℹ️   context/progress.md presente ✅
+✅  [HARNESS OK]
 ```
-
-### 11. Índice de la memoria (.harness/context/index.md)
-
-Crea `.harness/context/index.md` desde
-`harness-kit-install/templates/context/index.md.template`: es el **mapa de la memoria**
-(qué fichero leer, cuándo — FAST vs FULL LOAD — y quién lo actualiza).
-
-> 💡 Si el usuario quiere además una **knowledge base de dominio** (conceptos,
-> fuentes verificadas, playbooks), instala **harness-okf** — proyecto hermano e
-> independiente que convive en `.harness/llm-wiki/` (ver su `prompts/01_init.md`).
 
 ## FASE D — Cierre
 
+0. Comprueba `.gitignore` antes de hacer `git add`: debe contener el bloque `# harness-kit:skills` (generado por la Sección 10 para no commitear las copias de skills en `.claude/skills/`, `.gemini/skills/`, etc.) y, si `.harness/backups/` existe, debe ignorar `.harness/backups/` también. Verifica con `git status` que `.harness/skills/` **sí** entra en el commit mientras que las copias en la carpeta del agente quedan ignoradas.
+   Si el kit está **dentro del proyecto** (método antiguo: carpeta `harness-kit-install/`), dilo («ya no hace falta
+   ahí, puedes eliminarla») pero **no la elimines**; no la incluyas en el commit.
 1. Haz un commit con todo lo creado
 2. Muéstrame el árbol de ficheros generado (incluyendo `.harness/context/` y `.harness/skills/`)
 3. Dime cuál es el primer agente que debo abrir y por qué
+4. Si en la Sección 3.5.2 se configuró un motor de código (`codebase-memory` o `codegraph`), pide **ahora** al usuario reiniciar la sesión del agente para completar la verificación post-arranque diferida (`/mcp`, delta de `/context` en `.harness/PROFILE.md`, puerta de calidad de indexación y búsqueda de un símbolo real).
+
+## COPIA DE SEGURIDAD PREVIA (instalación normal con ficheros previos y modo actualización)
+
+Si el proyecto ya tiene alguno de los ficheros de las listas de abajo, antes de modificar nada:
+1. Añade `.harness/backups/` al `.gitignore` del proyecto (antes de crear la copia; es local, puede contener
+   credenciales de `.mcp.json` o `.claude/settings.json`, y no se commitea).
+2. Copia **solo los que existan**, conservando rutas relativas, en `.harness/backups/<AAAAMMDD-HHMM>/`
+   (si la carpeta existe, añade el sufijo `-2`, `-3`…) y escribe ahí un `MANIFIESTO.md` con la lista de rutas copiadas.
+   Restaurar es copiar de vuelta desde esa carpeta.
+- **Modo actualización:** `scripts/harness-start.*`, `scripts/harness-finish.*`, `scripts/harness-lib.cjs`,
+  `scripts/harness-merge-instructions.*`, `scripts/harness-link-skills.*`, `scripts/harness-agents.json`, `init.js`,
+  `init.cjs`, `.harness/plans/_plantilla.md`, `.harness/context/plans-index.md`, `.harness/kit-templates/`,
+  `.harness/STATE.md`, `.gitignore`.
+- **Instalación normal con ficheros previos:** lo anterior y además `.harness/PROFILE.md`, `.harness/rules/`,
+  `.harness/skills/`, `.harness/plans/`, `.harness/instructions.lock.json`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`,
+  `QWEN.md`, `.mcp.json`, `.claude/settings.json`, `init.sh` y, si existen, `scripts/index-code.*`,
+  `docs/AGENTS_REFERENCE.md`, `docs/KNOWLEDGE_GRAPHS.md` y las carpetas de skills de agentes existentes
+  (p. ej. `.claude/skills`, `.gemini/skills`, o `.agents/skills` si existe de una instalación anterior).
+
+Con terreno virgen o con «nada que ajustar» no hay copia.
+
+## MODO ACTUALIZACIÓN DE ESQUELETO
+
+Se llega aquí desde la Fase A, 0.a, con `PROFILE.md` e `init.*` y algún rasgo S1–S3 activo. Ajusta **solo la
+estructura** (el «esqueleto»); nunca el contenido del proyecto (qué tareas hay, si un plan está realmente cerrado,
+el código, las reglas por área, las decisiones). Si algo necesita criterio, **lístalo y no actúes**. La única
+excepción son las marcas `[ ]`/`[~]` de `STATE.md` que toca S3: no borres ni reordenes líneas de `STATE.md` fuera de S3.
+Si una situación no encaja con lo descrito, dilo y pregunta.
+
+**Precondición:** conoces `{KIT}` (el directorio padre de `prompts/`) y puedes leerla; si no, detente.
+
+### Secuencia
+1. **Detección** (Fase A, 0.a). 2. **Diagnóstico** (solo lectura, no ejecuta nada del proyecto) e informe en el chat.
+3. **Aprobación** del plan de actualización: no se escribe nada antes. 4. **Árbol limpio:** sin cambios sin commitear
+en ficheros con seguimiento (se excluyen `.harness/backups/` y, si el kit está dentro del proyecto, `harness-kit-install/`).
+5. **Rama** `harness/actualizar-esqueleto` (repo git; créala o reutilízala con `git checkout -B harness/actualizar-esqueleto`, y se para si hay cambios
+que lo impidan). 6. **`.gitignore`:** añade `.harness/backups/` (con git, en un commit propio sobre la rama).
+7. **Copia de seguridad** (sección anterior). 8. **S1 a S5, con S2b tras S2** (un commit por paso si hay git; no hagas `push`).
+9. **Recuento de control e informe.** Sin git, los pasos 4, 5 y los commits se omiten y se anota en el informe.
+
+### Diagnóstico: rasgos que activan pasos
+| Rasgo | Se detecta | Paso |
+|---|---|---|
+| Ficheros del kit desactualizados | Falta o difiere de la plantilla (tras normalizar finales de línea y omitiendo las líneas que contienen `{{PROJECT_NAME}}` en la plantilla o su valor renderizado) alguno de `scripts/harness-start.cjs`, `harness-finish.cjs`, `harness-lib.cjs`, `harness-merge-instructions.cjs`, `harness-link-skills.cjs` (o siguen solo en extensión antigua `.js`); `.harness/kit-templates/` ausente o con otro contenido que la lista de la Fase C, paso 3; `.harness/plans/_plantilla.md` sin `## Tareas`; faltan `scripts/harness-agents.json` o `context/plans-index.md` | S1 |
+| Hook o permisos de `.claude/settings.json` que ejecutan `init.js` (o sin `SessionStart` de `init.cjs`), o `AGENTS.md`/`CLAUDE.md` que mandan ejecutar `init.js`/`harness-*.js` | S1 o S2 aplicados (o scripts ya en `.cjs`) y `init.js` ya no existe, o el hook apunta a un fichero ausente | S2b |
+| `init` sin stub | `init.js` o `init.cjs` sin las marcas `harness-kit:coherencia` | S2 |
+| Workspaces sin marca o marca sin carpeta | **Solo si S1 o S2 están activos:** carpeta en `workspaces/` con línea `[ ]`, sin línea, `[x]`/`[-]` o con ID distinto; línea `[~]` sin carpeta | S3 |
+
+S4 no es un rasgo: se ejecuta siempre al final y solo informa. **Se informan sin actuar:** planes fuera de `.harness/plans/`, backlog sin el
+formato del esqueleto o `feature_backlog.json`, restos del modelo anterior (`.harness/tasks/`, scripts antiguos,
+`progress_log.txt`, `.agents/skills` de versiones previas), `docs/KNOWLEDGE_GRAPHS.md` de una versión anterior (el kit ya no lo instala: propón quitarlo o conservarlo; nunca lo borres sin confirmación), líneas de `STATE.md` sin `ID:`, y `harness-agents.json`, `plans-index.md` y
+`_plantilla.md` que difieran de la plantilla.
+
+### Pasos
+- **S1 Ficheros del kit** (precondición: `{KIT}` legible). Desde `{KIT}/templates/` al proyecto:
+  `harness-start.cjs.template` → `scripts/harness-start.cjs`; `harness-finish.cjs.template` → `scripts/harness-finish.cjs`;
+  `harness-lib.cjs.template` → `scripts/harness-lib.cjs`; `harness-merge-instructions.cjs.template` →
+  `scripts/harness-merge-instructions.cjs`; `harness-link-skills.cjs.template` → `scripts/harness-link-skills.cjs`; `harness-guard-env.cjs.template` → `scripts/harness-guard-env.cjs`; `harness-link-hooks.cjs.template` → `scripts/harness-link-hooks.cjs`;
+  `plans/plan.md.template` → `.harness/plans/_plantilla.md`; la lista de la Fase C, paso 3 (**sin renderizar** placeholders) → `.harness/kit-templates/`.
+  Renderiza `{{PROJECT_NAME}}` con el nombre del proyecto en `harness-start.cjs` y `harness-finish.cjs`. Se
+  **sustituyen** si difieren (la copia previa los cubre); si existían los equivalentes antiguos `scripts/harness-*.js`, elimínalos tras instalar los `.cjs` (ya quedaron respaldados en `.harness/backups/`). **Solo se instalan si faltan** `harness-agents.json` →
+  `scripts/harness-agents.json` y `context/plans-index.md.template` → `.harness/context/plans-index.md`; si existen y
+  difieren, se listan. Si el proyecto tiene skills heredados en `.agents/skills/` (versiones antiguas del kit), primero `node scripts/harness-link-skills.cjs --migrar-agents --dry-run` y, con la aprobación del usuario, sin `--dry-run`: copia a `.harness/skills/` lo que falte, **sin sobrescribir ni borrar** (los conflictos de contenido y los symlinks se listan para decidir a mano). Después, ejecuta `node scripts/harness-link-skills.cjs` para actualizar las copias del agente activo y el bloque `# harness-kit:skills` de `.gitignore`.
+- **S2 Stub de coherencia** (precondición: S1 hecho). Inserta el stub (el bloque entre `// harness-kit:coherencia` y
+  `// harness-kit:coherencia end` de `{KIT}/templates/init.cjs.template`) en `init.cjs` (o `init.js` si el proyecto aún conserva ese nombre en CommonJS; en ESM renómbralo a `init.cjs` con confirmación), justo después del
+  cierre del `if (fs.existsSync(statePath))` del bloque 1. Si el `init` no define `check` ni `path`, o no tiene ese
+  `if`, **no empalmes**: informa y para. Ajusta, con confirmación, `requiredFiles` (función `existeScript` para aceptar `.cjs` y `.js`); si
+  esa zona está personalizada, lístala. El antiguo recuento de tareas se deja como está.
+- **S2b Hook y permisos de Claude Code** (precondición: S2 hecho; solo si existe `.claude/settings.json` o el agente es Claude Code). Fusiona como JSON, nunca sobrescribas, con la copia previa ya hecha: (1) cualquier comando de hook que ejecute `init.js` pasa a `node init.cjs` conservando el resto del comando (matcher, redirecciones); (2) si no hay ningún hook que ejecute `init`, añade el `SessionStart` de `{KIT}/templates/.claude/settings.json.template`; (3) une `permissions.allow` (añade `Bash(node init.cjs*)`; no quites permisos ajenos) y `permissions.deny` de la plantilla sin duplicados, y ejecuta `node scripts/harness-link-hooks.cjs` para registrar la barrera `harness-guard-env` en los agentes detectados; (4) los hooks `PostToolUse`/`Stop` que ejecuten `init` y las referencias a `init.js`/`harness-*.js` en `AGENTS.md`/`CLAUDE.md` **se listan y se pregunta**, no se tocan (S4 informa de ellas). Valida el JSON resultante con `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json','utf8'))"`.
+- **S3 Workspaces y marcas** (precondición: S1 o S2 activos). Carpeta con línea `[ ]` → `[~]` **solo si el total
+  de `[~]` resultante es 3 o menos** (si no, ninguna se convierte y todas se listan); línea `[~]` sin carpeta → `[ ]`.
+  El resto (carpeta sin línea, carpeta con línea `[x]`/`[-]`, ID distinto entre línea y carpeta, IDs repetidos con
+  marca o carpeta) **se lista** y espera decisión del usuario; `init` seguirá dando Error y el informe lo dice.
+- **S4 Instrucciones, informativo** (precondición: S1 aplicado). Muestra la salida de
+  `node scripts/harness-merge-instructions.cjs --sync --dry-run --templates {KIT}/templates` y el
+  comando para aplicarlo con `--adopt` (advirtiendo al usuario que revise primero si personalizó a mano secciones sin marcas de `AGENTS.md`/`CLAUDE.md`, ya que `--adopt` las reemplaza por la plantilla actual dejando copia en `.harness/backups/`). No modifica nada y no cuenta como rasgo para «nada que ajustar».
+- **S5 Verificar** (precondición: S1 y S2 hechos). Antes de ejecutar `init`, avisa de que su bloque de stack puede
+  lanzar comandos del propio proyecto y pide confirmación. Entonces `node init.cjs` (o `node init.js` si se conservó en CommonJS) debe terminar sin
+  errores del esqueleto (los de S3 listados y los ajenos al esqueleto, como un `.mcp.json` ausente cuando `PROFILE.md` declara motor activo, se
+  anotan aparte). Después, un ciclo de prueba **en una copia temporal de los ficheros del harness** (`.harness/` sin
+  `backups/`, `scripts/`, `init.*`, `AGENTS.md` y `package.json` si existe, para respetar `"type": "module"`), sin código del proyecto: si `STATE.md` no tiene una línea `[ ]` con
+  `ID:`, inserta una de prueba en la copia; abre tarea, segundo `start` sin `--paralelo` (debe negarse), cierra
+  `COMPLETADO` y `BLOQUEADO`, cierra con el Reporte Final sin rellenar (debe fallar) y prueba una tarea inexistente.
+
+### Recuento de control e informe
+Antes y después, las líneas `- [ ]` y `- [~]` de `STATE.md` suman lo mismo: solo S3 mueve líneas entre ambas y el informe
+lo explica. Muestra el diagnóstico y el plan en el chat; el último commit (en repos git) añade
+`.harness/logs/actualizacion/ACTUALIZACION.md` con el recuento, la lista de cambios y lo que se listó para el usuario
+(sin git, se escribe igualmente, sin commit). Este modo **no toca** `Kit-Version`.
 
 ## Reglas que debes seguir durante todo el proceso
 

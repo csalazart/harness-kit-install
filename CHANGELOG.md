@@ -31,6 +31,136 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-01
+
+### Changed (skills)
+- Skills in `templates/skills/` now use the `folder/SKILL.md` layout with frontmatter (`name`, `description`, `allowed-tools`; `doc-code-audit` also gets `context: fork` and `argument-hint`), per `docs/guia-crear-config-claude-code.md`. `load-memory.md` / `update-memory.md` became `load-memory/SKILL.md` / `update-memory/SKILL.md`.
+
+Proposals with tasks, and parallel workspaces as an allowed exception. The file layout stays
+compatible with already installed projects, but the scripts are stricter (see *Changed*): a
+task must be a line `- [ ] ID: text` and is matched by its ID, with no partial matching.
+
+### Added
+- **Credentials guard for every agent:** `scripts/harness-guard-env.cjs` blocks reading or editing `.env`, `.env.<any environment>` and `*.env` (allows `.env.example`) and also checks Bash commands; it only inspects paths and commands, never written content. `scripts/harness-link-hooks.cjs` registers it as a `PreToolUse`/`BeforeTool` hook in Claude Code, Gemini CLI and Qwen Code, as a plugin in OpenCode, and prints the manual step for Codex and Kimi Code (`guard` field in `harness-agents.json`). It is a guard against accidents, not a security boundary. `settings.json.template` also adds a minimal `permissions.deny`.
+- **`harness-link-skills.cjs --migrar-agents`:** copies whatever is missing from the legacy `.agents/skills/` into `.harness/skills/`, never overwriting or deleting; conflicts and symlinks are listed.
+- **Update mode, step S2b:** moves the `.claude/settings.json` hook and permissions from `init.js` to `init.cjs` and registers the credentials guard.
+- **Proposals:** a proposal is the usual plan (`.harness/plans/plan-<slug>.md`) plus a status
+  header (ID, borrador → aprobada → en curso → cerrada | descartada) and a `## Tareas`
+  checklist. New template `templates/plans/plan.md.template`, installed as
+  `.harness/plans/_plantilla.md` (plans live inside `.harness/`, not in `docs/`). No new file types and no new scripts: the 2026-09-08
+  decision against OpenSpec-style ceremony stands.
+- **`STATE.md` grouped by proposal:** `### <ID> — <name> · <status> · [plan](…)` sections,
+  `▶` for the active one, a `### Sueltas` section, and marks `[ ]` `[~]` `[x]` `[-]`.
+- **Parallel workspaces:** `harness-start.js --paralelo` (max 3). Without it, the script
+  refuses to open a second workspace. `orden.md` gains a "Ficheros / áreas que toca" field
+  (mandatory in parallel) and the script shows the areas declared by the other workspaces.
+- **"En curso" in `activeContext.md`:** one line per open workspace; start adds its own,
+  finish removes only its own, so several windows don't overwrite each other.
+- `harness-finish.js` warns when the last task of a proposal is done.
+- **Coherence check in `init.js`:** `node init.js` now fails when a `[~]` task has no workspace
+  folder (or a workspace folder has no `[~]` line) or when a task ID is repeated with a mark or
+  workspace, and warns about repeated IDs without a mark and about broken `[plan](…)` links.
+  It lives in the shared module `scripts/harness-lib.cjs`, loaded by a small stub in `init.js`.
+- **Update mode in `prompts/01_init.md`:** when the project already has a harness skeleton, the
+  installer decides the mode by which files exist, takes a backup first
+  (`.harness/backups/<date>/` with a manifest, git-ignored, plus the git branch
+  `harness/actualizar-esqueleto`) and then adjusts only the structure: kit files, the `init.js`
+  stub, and workspace marks (steps S1–S5). If there is nothing to adjust it says so and stops.
+- **The kit is used from a local clone outside the project** and is no longer copied into it:
+  prompts refer to it as `{KIT}`. What the installed scripts need later is installed inside the
+  harness: `scripts/harness-lib.cjs` and `.harness/kit-templates/` (the templates read by
+  `harness-merge-instructions --sync`, which also looks there as its last candidate).
+- `tests/estructura/run.js`: structure tests on synthetic repos (not installed in projects).
+- **Search-tool guides** in `docs/busqueda/`: one guide per optional tool (`codegraph`,
+  `codebase-memory`, `qmd`: what it is, when to use it, install, configure, index, use, uninstall,
+  limits) plus `INDEX.md` saying which tool fits code or documents. The `qmd` commands are marked
+  as not verified against its README.
+- **Context budget check (`node init.cjs --budget`):** `scripts/harness-lib.cjs`
+  (`medirPresupuestoContexto`) measures each session entry point (`AGENTS.md`, `CLAUDE.md`,
+  `GEMINI.md` and instruction files in `scripts/harness-agents.json`), resolving 1-level
+  `@path.md` imports confined to the repository without double-counting `AGENTS.md`. Ordinary
+  `node init.cjs` runs emit `0` lines at or below `2,500` estimated tokens and a single `ℹ️`
+  line above that threshold (never failing `[HARNESS OK]`); `node init.cjs --budget` (and
+  `harness-merge-instructions.cjs --sync`) prints the `##` section breakdown sorted by weight.
+- **Safe orphan-block pruning in `harness-merge-instructions.cjs --sync`:** managed
+  `<!-- harness-kit:ID -->` blocks removed from kit templates (`start-here`, `repo-map`,
+  `workflow`, `handoff`, `startup`) are retired automatically when their hash matches
+  `.harness/instructions.lock.json` (or with `--force`), and preserved with a warning when
+  edited by hand.
+
+### Changed
+- Tasks are matched by exact ID (`- [ ] ABC-T1:`) instead of a fuzzy substring.
+- A pending task is just a line: only `harness-start.js` creates its folder.
+- A BLOCKED task goes back to `[ ]` instead of staying unmarked.
+- `plans-index.md` becomes the index of proposals (open, ideas, recently closed).
+- Rules in `AGENTS.md`, `AGENTS_REFERENCE.md`, `CLAUDE.md`, the orchestrator template and
+  the `load-memory` / `update-memory` skills describe the proposal → tasks → workspace cycle.
+- `harness-start.js` and `harness-finish.js` now fail where they used to continue silently:
+  `start` refuses a task that is missing, done, discarded or repeated; `finish` refuses an
+  unfilled Final Report (`Status` must be `COMPLETADO` or `BLOQUEADO`, `Resumen` is required).
+- Partial name matching is gone: a task is found by its ID only (compared without case, with
+  `.` and other special characters treated like `_`), so a line without `ID:` can no longer be
+  opened by its description. The workspace folder uses the ID of the line.
+- `COMPLETADO` on a `[-]` line and `BLOCKED` on a `[x]`/`[-]` line no longer change the mark.
+- Both scripts load the shared module `scripts/harness-lib.cjs` and stop with "reinstala el
+  esqueleto" if it is missing.
+- The `ABC` example in `STATE.md.template` is now inside a code block (it no longer counts as a
+  task or a plan link), and the manual proposal-closing steps live in one place
+  (`docs/AGENTS_REFERENCE.md`).
+- The code engine is **optional** in every profile: the installer asks once (default: no) and
+  `grep`/`Glob`/`Read` are the base. `none` is the default engine when `PROFILE.md` does not
+  declare one (`init.js`, `init.sh`, `code-graph/engines.json`), and its routing tells the agent
+  to use `grep`. The engine's `.mcp.json` and `index-code` scripts are installed only if you
+  choose an engine.
+- The specialist's final report must include `Resumen` (`Status` is a single word, `Commit` is
+  optional).
+- `INSTALL.md`, `QUICKSTART*.md` and `README*.md` describe cloning the kit outside the project
+  instead of copying it in.
+- **Minimal always-loaded core and just-in-time guidance:** `AGENTS.md.template` now keeps only
+  operating mode, minimal handshake (`.harness/context/activeContext.md` by default; `progress.md`
+  and `plans-index.md` on demand), condensed engine routing, non-negotiable rules and a trigger
+  table pointing to `docs/AGENTS_REFERENCE.md` (which gains `§7` repository map and knowledge
+  search). `CLAUDE.md.template` drops the `startup` block, default `Estructura del proyecto` tree,
+  skill rows and duplicated restrictions. Operational steps are delivered just-in-time by
+  `harness-start.js`, `orden.md`, `session.md` and `harness-finish.js` (`≤ 15` stdout lines).
+- **`node init.cjs` runs only at new-session startup:** `templates/.claude/settings.json.template`
+  replaces the `PostToolUse` (`Edit|Write`) and `Stop` hooks with `SessionStart` (`matcher:
+  "startup"`), and close/hand-off flows (`harness-finish.cjs`, `prompts/04_phase_handoff.md`,
+  `docs/AGENTS_REFERENCE.md` `§4` and agent templates) no longer re-run `node init.cjs` before
+  commits, leaving pre-commit verification to the project's real test/build commands.
+- **Universal `.cjs` entrypoints & copy-only skill distribution:** all Node.js templates now
+  install as `.cjs` (`init.cjs`, `scripts/harness-*.cjs`), eliminating `"type": "module"` ESM
+  runtime crashes and conditional installer forks while keeping backwards compatibility for
+  existing `.js` skeletons. `.harness/skills/` is now the sole Git-tracked canonical skill folder;
+  `harness-link-skills.cjs` copies skills into each detected agent folder (`.claude/skills/`,
+  `.gemini/skills/`, etc.) without symlinks or NTFS junctions and manages a `# harness-kit:skills`
+  block in `.gitignore` so agent copies stay untracked without hiding custom project skills.
+
+### Removed
+- `templates/docs/KNOWLEDGE_GRAPHS.md.template` is no longer installed in projects; its content
+  moved to the guides in `docs/busqueda/`. An existing `docs/KNOWLEDGE_GRAPHS.md` is reported by
+  update mode and never deleted without confirmation.
+- `.agents/` (`agents-standard` in `templates/harness-agents.json`) is no longer created by the kit.
+
+### Fixed
+- `harness-finish.js` no longer marks a task done, or logs template text as the summary, when
+  the Final Report was left unfilled; it validates everything before writing any file.
+- Task IDs containing dots (`upgrade-1.4.2`) are found, so `start` marks `[~]` and `finish`
+  marks `[x]`.
+- `start` no longer opens a workspace without a matching line in `STATE.md`.
+- `STATE.md` grouped by phases (a `###` section without a plan link) is no longer treated as a
+  proposal by `start` or `finish`.
+- Both scripts preserve CRLF line endings in `STATE.md` and `activeContext.md`.
+- `harness-finish.js` no longer drags bullets from the sections after "Resumen de última
+  sesión" into that section.
+- The plan link in `orden.md` is relative to the workspace folder.
+- `session.md` generated by `harness-start.cjs` (and `templates/SESSION.md.template`) no longer
+  tells the Specialist to run `harness-finish.cjs`; it embeds the isolated Specialist sequence
+  (`node init.cjs`, `orden.md`, `Reporte Final`, commit and notify the Orchestrator).
+- `init.cjs` and `init.sh` fall back to `package.json#name` or folder name when `{{PROJECT_NAME}}`
+  was left unrendered, validate `.mcp.json` whenever `Motor de código` is not `none` (including
+  `MIXTO`), and `AGENTS_REFERENCE.md.template` drops the unrendered `{{DATE}}` header.
+
 ## [1.5.0] - 2026-11-13
 
 Retirement of the knowledge-graph layer: knowledge is consulted without an index.

@@ -1,3 +1,8 @@
+---
+name: load-memory
+description: Carga el contexto del proyecto (.harness/context/) al iniciar una sesión con el mínimo de tokens. Úsalo al empezar a trabajar o cuando falte contexto del proyecto.
+allowed-tools: Read, Glob, Grep
+---
 # Skill: load-memory
 > Skill AI-agnóstico — compatible con Claude, Gemini, Qwen, Kimi y cualquier agente LLM
 > Versión: 2.0 (Optimizado para contexto)
@@ -9,15 +14,14 @@ Cargar el contexto del proyecto al iniciar una sesión de trabajo, reconstruyend
 
 ## NIVEL 1 — FAST LOAD (Ejecutar siempre al inicio de sesión)
 
-Leer en orden estos ficheros:
-1. `.harness/context/activeContext.md` — ¿dónde estamos? ¿qué bloqueantes hay? ¿hay tarea en progreso?
+Leer por defecto únicamente este fichero:
+1. `.harness/context/activeContext.md` — ¿dónde estamos? ¿qué tareas están «En curso»? ¿qué bloqueantes hay?
+
+Lectura puntual adicional (solo si la consulta o tarea lo requiere):
 2. `.harness/context/progress.md` — ¿en qué estado están los módulos?
+3. `.harness/context/plans-index.md` — ¿qué propuestas hay abiertas y cuál está activa?
 
-> ⚡ **FAST LOAD EXTREME:** Por defecto, lee únicamente estos 2 ficheros si no necesitas navegar planes o tareas.
-> Si necesitas conocer los planes del proyecto, lee opcionalmente:
-> 3. `.harness/context/plans-index.md` — ¿qué planes hay activos?
-
-Tras leer los ficheros de FAST LOAD, muestra este resumen estructurado:
+Tras leer `activeContext.md` (y los opcionales que apliquen), muestra este resumen estructurado:
 
 ```
 Contexto cargado: [proyecto] | Rama: [rama] | Próximo: [próximo paso] | Bloqueantes: [ninguno/lista]
@@ -28,7 +32,7 @@ Contexto cargado: [proyecto] | Rama: [rama] | Próximo: [próximo paso] | Bloque
 ## NIVEL 1.5 — MAPA DEL PROYECTO (Bajo Demanda)
 
 Si necesitas orientarte sobre la organización de los ficheros, dependencias, o buscar clases/funciones dentro del código:
-- **Búsqueda Quirúrgica y Precisa:** código → motor de código del proyecto (ver `AGENTS.md` Paso 0.5); conocimiento → `.harness/context/index.md`, el cerebro OKF si existe (`.harness/llm-wiki/index.md`) y Grep/Read. Evita escanear directorios enteros.
+- **Búsqueda Quirúrgica y Precisa:** código → motor de código del proyecto o `Glob`/`Grep`/`Read` (ver `AGENTS.md` §1); conocimiento → `.harness/context/index.md`, el cerebro OKF si existe (`.harness/llm-wiki/index.md`) y `docs/AGENTS_REFERENCE.md` §7. Evita escanear directorios enteros.
 
 ---
 

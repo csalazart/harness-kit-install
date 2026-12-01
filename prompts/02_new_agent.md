@@ -1,5 +1,6 @@
 # Prompt 02 — Crear un nuevo agente especializado
 > Usa este prompt cuando necesites añadir un nuevo rol/área al proyecto ya harnessado.
+> `{KIT}` es la carpeta del kit en esta máquina (el directorio padre de `prompts/`), fuera del proyecto: lee de ella y escribe solo en el proyecto. Ver `01_init.md`.
 
 ---
 
@@ -24,12 +25,12 @@ Necesito añadir un nuevo agente especializado al proyecto.
 1. Leer .harness/STATE.md para entender el estado actual del proyecto
 2. Leer .harness/rules/orchestrator.md para ver el mapa de agentes existente
 3. Crear .harness/rules/{modulo}.md usando la plantilla
-   harness-kit-install/templates/agents/AGENT_SPECIALIST.template.md
+   {KIT}/templates/agents/AGENT_SPECIALIST.template.md
 4. Actualizar .harness/rules/orchestrator.md:
    - Añadir el nuevo agente al mapa de agentes
    - Añadir las rutas de routing relevantes
    - Actualizar el grafo de dependencias
-5. Copiar las reglas técnicas relevantes desde rules-library/ a .harness/rules/
+5. Copiar las reglas técnicas relevantes desde {KIT}/rules-library/ a .harness/rules/
 6. Añadir las tareas del nuevo agente en .harness/STATE.md (sección Backlog de Tareas)
 7. Hacer commit con el mensaje: "agente: añadir AGENT_{N} — {area}"
 

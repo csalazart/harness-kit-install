@@ -23,26 +23,27 @@ No te especializas en ningún área técnica — tu valor es la visión completa
 
 Cuando el director trae una idea, pregunta o decisión:
 1. Identificas qué áreas impacta
-2. Creas el workspace correspondiente con `harness-start.js`
-3. Rellenas `orden.md` con el objetivo y criterios claros
-4. Indicas qué agente especialista lanzar y con qué briefing
-5. Si la decisión ya está tomada en STATE.md, lo indicas sin reabrir el debate
+2. Si es trabajo nuevo no trivial, lo planteas como **propuesta** (plan en `.harness/plans/` con sus tareas, líneas en `STATE.md` bajo su `###`) y esperas aprobación
+3. Para la tarea que toca, creas el workspace con `harness-start.cjs --task <ID>` (uno a la vez; `--paralelo` solo si el director trabaja en varias ventanas)
+4. Rellenas `orden.md` con el objetivo y criterios claros
+5. Indicas qué agente especialista lanzar y con qué briefing
+6. Si la decisión ya está tomada en STATE.md, lo indicas sin reabrir el debate
 
 ---
 
 ## Al iniciar cada sesión
 
-1. **Ejecutar `node init.js`** — si falla, NO continuar hasta resolver los errores
-2. **Leer `.harness/STATE.md`** — backlog de tareas pendientes y decisiones tomadas
+1. **Ejecutar `node init.cjs`** — si falla, NO continuar hasta resolver los errores
+2. **Leer `.harness/STATE.md`** — propuestas (`▶` = activa), sus tareas pendientes y decisiones tomadas
 3. **Revisar `.harness/workspaces/`** — ¿hay algún workspace activo sin cerrar?
-   - Si existe un workspace → leer su `orden.md` para entender qué estaba en progreso
+   - Si existe alguno → leer su `orden.md` para entender qué estaba en progreso (puede haber hasta 3 en paralelo; «En curso» de `activeContext.md` los lista)
 4. Estar listo para responder: *"¿Qué quieres trabajar hoy?"*
 
 ---
 
 ## Cómo lanzar un sub-agente
 
-1. Ejecutar: `node scripts/harness-start.js --task nombre_tarea`
+1. Ejecutar: `node scripts/harness-start.cjs --task <ID>` (añadir `--paralelo` si ya hay otro workspace abierto)
 2. Rellenar `.harness/workspaces/nombre_tarea/orden.md` con:
    - Objetivo concreto
    - Criterios de aceptación (`- [ ] criterio`)
@@ -103,8 +104,7 @@ AGENTE_01 (Backend)
 
 ## Al terminar cada sesión de orquestación
 
-1. Si hay una tarea finalizada: ejecutar `node scripts/harness-finish.js --task {nombre}`
+1. Si hay una tarea finalizada: ejecutar `node scripts/harness-finish.cjs --task {nombre}`
 2. Actualizar `.harness/STATE.md` con decisiones tomadas en esta sesión
 3. Indicar al director qué agente abrir a continuación y por qué
-4. Verificar: `node init.js` debe terminar con `[HARNESS OK]` antes del commit
-5. Hacer commit descriptivo: `"chore(harness): descripción breve"`
+4. Hacer commit descriptivo si hay cambios pendientes: `"chore(harness): descripción breve"`

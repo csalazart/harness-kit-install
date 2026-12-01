@@ -1,9 +1,8 @@
 # AGENTS_REFERENCE.md — Guía de Referencia Detallada del Harness
-> **Última actualización:** {{DATE}}
->
 > 📖 **Este documento contiene las reglas extendidas y flujos de trabajo detallados del proyecto.**
-> Se consulta bajo demanda cuando se requiere entender los roles, la escala de esfuerzo, 
-> el flujo de trabajo de workspaces, el hand-off detallado, los skills o el escalado de decisiones bloqueantes.
+> Se consulta bajo demanda cuando se requiere entender los roles, la escala de esfuerzo,
+> el flujo de trabajo de workspaces, el hand-off detallado, los skills, el escalado de decisiones bloqueantes
+> o el mapa del repositorio y la búsqueda de conocimiento.
 
 ---
 
@@ -32,10 +31,21 @@
 
 ## 3. Flujo de trabajo por tarea (Workspace Protocol)
 
+### Paso 0 — Propuesta y backlog
+El trabajo no trivial nace como propuesta: `.harness/plans/plan-<slug>.md` (desde `.harness/plans/_plantilla.md`)
+con cabecera (ID, estado: borrador → aprobada → en curso → cerrada | descartada) y `## Tareas`.
+Sus tareas pendientes son **líneas** en `STATE.md` bajo `### <ID> — <nombre> · <estado> · [plan](…)`;
+`▶` marca la propuesta activa (normalmente una). Marcas: `[ ]` pendiente · `[~]` en curso · `[x]` hecha · `[-]` descartada.
+Una tarea pendiente no tiene carpeta: solo `harness-start.cjs` la crea al empezar.
+
 ### Paso A — El Orquestador crea el workspace
 ```bash
-node scripts/harness-start.js --task nombre_tarea
+node scripts/harness-start.cjs --task ABC-T1              # un workspace a la vez
+node scripts/harness-start.cjs --task XYZ-T2 --paralelo   # excepción: varias ventanas (máx. 3)
 ```
+Sin `--paralelo` se niega si ya hay otro workspace abierto. En paralelo, `orden.md` exige declarar
+los ficheros/áreas que toca y el script muestra las áreas de los demás para detectar choques.
+Además marca la tarea `[~]` en `STATE.md` y la añade a «En curso» de `activeContext.md`.
 Esto crea automáticamente:
 ```
 .harness/workspaces/nombre_tarea/
@@ -55,7 +65,7 @@ El director abre una nueva sesión de IA con:
 > *"Lee `.harness/rules/{area}.md` y ejecuta la tarea en `.harness/workspaces/nombre_tarea/orden.md`"*
 
 El especialista:
-1. Ejecuta `node init.js`
+1. Ejecuta `node init.cjs`
 2. Lee `orden.md` — entiende exactamente qué debe lograr y con qué criterios
 3. Trabaja: código + tests
 4. Documenta cada paso relevante en `session.md`
@@ -63,13 +73,22 @@ El especialista:
 
 ### Paso D — El Orquestador cierra el workspace
 ```bash
-node scripts/harness-finish.js --task nombre_tarea
+node scripts/harness-finish.cjs --task nombre_tarea
 ```
 Esto automáticamente:
 - Archiva `session.md` en `.harness/logs/FECHA_nombre_tarea.md`
 - Añade entrada al principio de `.harness/logs/SUMMARY.md` (más reciente primero)
-- Marca la tarea como `[x]` en `.harness/STATE.md`
+- Marca la tarea como `[x]` en `.harness/STATE.md` (si el reporte dice BLOQUEADO, la devuelve a `[ ]`)
+- Quita su línea de «En curso» en `activeContext.md` (las de otros workspaces no se tocan)
 - Elimina la carpeta temporal del workspace
+- Si era la última tarea abierta de su propuesta, avisa para cerrarla (ver «Cierre manual de una propuesta»)
+
+### Cierre manual de una propuesta
+Cuando todas las tareas de una propuesta están `[x]` o `[-]`, el orquestador la cierra a mano, en este orden:
+1. Estado «cerrada» y «## Cierre» rellenado en su plan
+2. Mover el plan a `.harness/logs/plans/`
+3. Quitar su bloque `###` de `.harness/STATE.md`
+4. Actualizar `.harness/context/plans-index.md` (pasa a «Cerradas recientes»)
 
 ---
 
@@ -78,27 +97,27 @@ Esto automáticamente:
 > Ejecutar esta secuencia ANTES de terminar cualquier sesión.
 
 **Especialista:**
-1. Completar sección "Reporte Final" de `session.md` (status, commit, impactos cruzados)
-2. Ejecutar `node init.js` — debe terminar con `[HARNESS OK]`
+1. Ejecutar los tests/comandos de verificación real de la tarea definidos en `orden.md`
+2. Completar sección "Reporte Final" de `session.md`: `Status` (`COMPLETADO` o `BLOQUEADO`), `Resumen` (obligatorio, una frase), `Commit` (opcional) e impactos cruzados
 3. Hacer commit: `"tipo(área): descripción breve"`
 4. Notificar al orquestador: `"done → tarea {nombre} lista para cierre"`
 
 **Orquestador:**
-1. Ejecutar `node scripts/harness-finish.js --task {nombre}` para archivar y limpiar
+1. Ejecutar `node scripts/harness-finish.cjs --task {nombre}` para archivar y limpiar
 2. Actualizar `.harness/STATE.md` si hay decisiones o bloqueos nuevos
-3. Ejecutar `node init.js` — debe terminar con `[HARNESS OK]`
-4. Hacer commit descriptivo si hay cambios pendientes
+3. Hacer commit descriptivo si hay cambios pendientes
 
 ---
 
 ## 5. Skills disponibles y reglas de uso proactivo
 
-Los skills son instrucciones autocontenidas que viven en `.harness/skills/`.
+Los skills son instrucciones autocontenidas cuya fuente canónica vive en `.harness/skills/` (se copian a la carpeta nativa del agente activo con `node scripts/harness-link-skills.cjs`).
 
 | Skill | Fichero | Propósito |
 |-------|---------|-----------|
-| `load-memory` | `.harness/skills/load-memory.md` | Cargar contexto del proyecto (FAST LOAD o FULL LOAD) |
-| `update-memory` | `.harness/skills/update-memory.md` | Actualizar contexto al cerrar sesión o tras cambio significativo |
+| `load-memory` | `.harness/skills/load-memory/SKILL.md` | Cargar contexto del proyecto (FAST LOAD o FULL LOAD) |
+| `update-memory` | `.harness/skills/update-memory/SKILL.md` | Actualizar contexto al cerrar sesión o tras cambio significativo |
+| `doc-code-audit` | `.harness/skills/doc-code-audit/SKILL.md` | Carear documentación contra código real (si se instaló un motor de código) |
 
 ### Regla de uso proactivo — el agente no espera que el usuario lo pida
 
@@ -109,7 +128,7 @@ Los skills son instrucciones autocontenidas que viven en `.harness/skills/`.
 - El usuario pregunta "¿en qué estábamos?", "¿qué falta?", "¿cómo vamos?" o similar
 
 **Invocar `update-memory` al finalizar si:**
-- Se completó o bloqueó una tarea significativa y no se ejecutó `harness-finish.js`
+- Se completó o bloqueó una tarea significativa y no se ejecutó `harness-finish.cjs`
 - Se tomó una decisión de arquitectura durante la sesión
 - El usuario dice "guardemos el estado", "cerramos por hoy" o termina la sesión
 
@@ -123,3 +142,29 @@ Los skills son instrucciones autocontenidas que viven en `.harness/skills/`.
 2. Anotar la decisión pendiente en `.harness/STATE.md` → sección "Decisiones y Bloqueos Activos"
 3. **Parar** — no improvisar decisiones arquitectónicas sin consenso
 4. Ver `prompts/05_decision_resolver.md` para el protocolo de resolución
+
+---
+
+## 7. Mapa del repositorio y búsqueda de conocimiento
+
+| Archivo / Carpeta | Propósito | Quién lo actualiza |
+|-------------------|-----------|-------------------|
+| `AGENTS.md` | Protocolo nuclear universal (modo, arranque, reglas no negociables y disparadores) | Orquestador (`harness-merge-instructions.cjs`) |
+| `docs/AGENTS_REFERENCE.md` | Referencia extendida de consulta puntual (este documento) | Orquestador |
+| `init.cjs` | Verificación de salud del entorno y presupuesto de contexto (`--budget`) | Orquestador |
+| `.harness/STATE.md` | Fuente de verdad — backlog, propuestas activas, decisiones y bloqueos | Orquestador (`harness-start.cjs` / `harness-finish.cjs`) |
+| `.harness/context/` | Memoria de sesión y contexto técnico (`activeContext`, `progress`, `systemPatterns`, `techContext`) | `harness-start.cjs` / `harness-finish.cjs` / Orquestador |
+| `.harness/skills/` | Fuente canónica de habilidades (`load-memory`, `update-memory`; se copian al agente con `harness-link-skills.cjs`) | Kit (no modificar) |
+| `.harness/rules/` | Reglas operativas por rol y área (`orchestrator.md`, `<área>.md`, `git-reviewer.md`) | Orquestador al inicializar |
+| `.harness/workspaces/` | Oficina temporal de tareas activas (`orden.md`, `session.md`) | `harness-start.cjs` / Especialistas |
+| `.harness/logs/` | Histórico de sesiones cerradas, planes cerrados y `SUMMARY.md` | `harness-finish.cjs` / Orquestador |
+
+### Búsqueda de conocimiento y auditoría doc ↔ código
+
+- **Preguntas de conocimiento** («¿por qué se decidió X?», «¿en qué estado está el módulo Y?», «¿qué plan hay para Z?»):
+  1. `.harness/context/index.md` y `.harness/context/plans-index.md` para localizar el fichero adecuado (`progress.md`, `systemPatterns.md`, `techContext.md`).
+  2. Si existe `.harness/llm-wiki/` (cerebro OKF): abrir `.harness/llm-wiki/index.md` y seguir solo los enlaces relevantes (skill `okf-query` si está instalada).
+  3. `Grep`/`Read` sobre `docs/`, `.harness/plans/` y `.harness/` para lo que no cubran los índices anteriores.
+- **Preguntas mixtas** («¿está implementado este plan?», «¿la documentación refleja el código real?», «¿se cumple esta regla?»):
+  - Usar la skill `doc-code-audit` si está instalada: extraer la afirmación documental (`doc:línea`) y contrastarla contra el código real con el motor de código o `Grep`/`Read`, citando ambas fuentes.
+- **Mantenimiento del conocimiento:** la documentación no requiere reindexado manual; las decisiones arquitectónicas se registran en `.harness/context/systemPatterns.md` y el conocimiento de dominio duradero se incorpora en `.harness/llm-wiki/` (`okf-ingest`) si está instalado.

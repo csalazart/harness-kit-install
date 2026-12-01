@@ -1,0 +1,223 @@
+#!/usr/bin/env node
+
+/**
+ * harness-start.cjs
+ * Abre un workspace para una tarea del backlog.
+ *
+ * Uso: node scripts/harness-start.cjs --task <ID> [--paralelo]
+ *
+ * - Busca la tarea en .harness/STATE.md por ID (`- [ ] REF-T2: …`) y la marca `[~]`.
+ *   Si la tarea no existe, está hecha o descartada, o su ID está repetido, se niega y no crea nada.
+ * - Una tarea pendiente es solo una línea; este script es el único que crea su carpeta.
+ * - Un workspace a la vez por defecto. Para abrir otro mientras hay alguno abierto hace
+ *   falta --paralelo, y nunca más de MAX_PARALELO a la vez.
+ * - Registra la tarea en la sección «## En curso» de activeContext.md (una línea por
+ *   workspace; cada script toca solo la suya, para que varias ventanas no se pisen).
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const MAX_PARALELO = 3;
+const SELF = path.basename(__filename);
+const FINISH = SELF.replace('harness-start', 'harness-finish');
+const ROOT = path.basename(__dirname) === 'scripts' ? path.dirname(__dirname) : process.cwd();
+const INIT = fs.existsSync(path.join(ROOT, 'init.cjs')) || SELF.endsWith('.cjs') ? 'init.cjs' : 'init.js';
+
+function fallar(...lineas) {
+  lineas.forEach(l => console.error(l));
+  process.exit(1);
+}
+
+let lib;
+try {
+  lib = require(path.join(__dirname, 'harness-lib.cjs'));
+} catch (e) {
+  fallar('❌ Error: no se pudo cargar scripts/harness-lib.cjs — reinstala el esqueleto (' + e.message + ')');
+}
+
+// ── Argumentos ────────────────────────────────────────────────────────────────
+const args = process.argv.slice(2);
+const taskIndex = args.indexOf('--task');
+const paralelo = args.includes('--paralelo');
+
+if (taskIndex === -1 || !args[taskIndex + 1]) {
+  fallar('❌ Error: Debes especificar la tarea.', `Uso: node scripts/${SELF} --task <ID> [--paralelo]`);
+}
+
+const taskArg = args[taskIndex + 1];
+const workspacesRoot = path.join('.harness', 'workspaces');
+const statePath = path.join('.harness', 'STATE.md');
+const contextPath = path.join('.harness', 'context', 'activeContext.md');
+const now = new Date();
+const today = now.toISOString().split('T')[0];
+const timestamp = now.toISOString().replace('T', ' ').slice(0, 16);
+
+// ── Tarea en STATE.md (se resuelve antes de tocar nada) ───────────────────────
+if (!fs.existsSync(statePath)) {
+  fallar(`❌ Error: no existe la tarea ${taskArg}: falta ${statePath}.`);
+}
+// Releer justo antes de escribir y cambiar solo la línea de esta tarea
+const rawState = fs.readFileSync(statePath, 'utf8');
+const stateEol = rawState.includes('\r\n') ? '\r\n' : '\n';
+const parseo = lib.parsearState(rawState);
+const delId = parseo.tareas.filter(t => t.idNorm === lib.normId(taskArg));
+if (delId.length === 0) {
+  fallar(`❌ Error: no existe la tarea ${taskArg} en ${statePath}. Revisa STATE.md (cada tarea es una línea «- [ ] ID: texto»).`);
+}
+const accionables = delId.filter(lib.esAccionable);
+if (accionables.length > 1) {
+  fallar(`❌ Error: ID repetido en STATE.md: ${taskArg} tiene ${accionables.length} líneas abiertas. Corrige los IDs antes de abrirla.`);
+}
+if (accionables.length === 0) {
+  fallar(`❌ Error: ${taskArg} figura como ${delId[0].marca === '-' ? 'descartada' : 'hecha'} en STATE.md; reábrela a mano a \`[ ]\` si quieres retomarla.`);
+}
+const task = accionables[0];
+// Carpeta: ID de la línea saneado, conservando mayúsculas
+const taskName = lib.sanearId(task.id || taskArg);
+const workspaceDir = path.join(workspacesRoot, taskName);
+const taskDesc = task.id ? task.texto.slice(task.id.length + 1).trim() : task.texto;
+const proposal = lib.esBloqueDePropuesta(task.bloque) ? lib.infoPropuesta(task.bloque) : null;
+
+// ── Workspaces abiertos ───────────────────────────────────────────────────────
+function openWorkspaces() {
+  if (!fs.existsSync(workspacesRoot)) return [];
+  return fs.readdirSync(workspacesRoot, { withFileTypes: true })
+    .filter(d => d.isDirectory() && d.name !== taskName)
+    .map(d => d.name);
+}
+
+function declaredAreas(ws) {
+  const p = path.join(workspacesRoot, ws, 'orden.md');
+  if (!fs.existsSync(p)) return '';
+  const m = fs.readFileSync(p, 'utf8').match(/## 🗂 Ficheros \/ áreas que toca[^\n]*\n([\s\S]*?)(?=\n## |$)/);
+  return m ? m[1].trim().split('\n').filter(l => l.trim() && !l.startsWith('[')).join(' · ') : '';
+}
+
+const reopening = fs.existsSync(workspaceDir);
+const others = openWorkspaces();
+
+if (!reopening && others.length > 0) {
+  const resumenOtros = others.map(ws => {
+    const areas = declaredAreas(ws);
+    return areas ? `${ws} (${areas})` : ws;
+  }).join(' · ');
+  console.log(`ℹ️  Workspaces ya abiertos (${others.length}): ${resumenOtros}`);
+  if (!paralelo) {
+    fallar(`❌ Ya hay un workspace abierto. Ciérralo con ${FINISH} o, si de verdad`,
+      `   vas a trabajar en paralelo, repite con --paralelo (máximo ${MAX_PARALELO}).`);
+  }
+  if (others.length + 1 > MAX_PARALELO) {
+    fallar(`❌ Máximo ${MAX_PARALELO} workspaces a la vez. Cierra alguno antes de abrir otro.`);
+  }
+}
+
+// ── Marcar [~] ────────────────────────────────────────────────────────────────
+let stateMarked = false;
+if (task.marca === ' ') {
+  const lines = rawState.replace(/\r\n/g, '\n').split('\n');
+  lines[task.n] = lines[task.n].replace(/\[ \]/, '[~]');
+  fs.writeFileSync(statePath, lines.join(stateEol));
+  stateMarked = true;
+}
+
+// ── Ficheros del workspace ────────────────────────────────────────────────────
+// El enlace del plan en STATE.md es relativo a .harness/; en orden.md, al workspace
+const planLink = proposal && proposal.plan
+  ? (/^[a-z]+:/i.test(proposal.plan) ? proposal.plan
+    : path.relative(workspaceDir, path.join('.harness', proposal.plan)).replace(/\\/g, '/'))
+  : '';
+const propuestaLinea = proposal
+  ? `> **Propuesta:** ${proposal.title}${planLink ? ` — [plan](${planLink})` : ''}\n`
+  : '';
+
+const ordenTemplate =
+`# 🚀 ORDEN DE TRABAJO
+> **Tarea:** ${taskName} · **Fecha:** ${today}
+${propuestaLinea}${taskDesc ? `> **Descripción:** ${taskDesc}\n` : ''}${paralelo ? '> **Modo:** en paralelo con otros workspaces\n' : ''}> **Guía Orquestador:** define objetivo concreto, criterios \`- [ ]\` verificables y ficheros/áreas antes de delegar.
+> **Regla:** el Orquestador coordina y valida; NUNCA escribe código de producción.
+
+## 🎯 Objetivo de esta sesión
+${taskDesc || '[El Orquestador describe aquí exactamente qué se debe lograr]'}
+
+## 🗂 Ficheros / áreas que toca${paralelo ? ' (OBLIGATORIO en paralelo)' : ' (recomendado)'}
+[Rutas o módulos que esta tarea va a modificar — sirve para detectar choques entre ventanas]
+
+## 🚫 Fuera de alcance (opcional — solo si hay riesgo real de scope creep)
+[Lo que esta tarea NO va a hacer, aunque esté relacionado. Recomendado para tareas de
+complejidad Media o superior; omitir en tareas Simple]
+
+## 📋 Criterios de aceptación
+- [ ] Criterio 1
+- [ ] Criterio 2
+`;
+
+const sessionTemplate =
+`# 💻 SESSION — Área de Trabajo Activa
+> **Tarea:** ${taskName}
+> **Secuencia del Especialista (sesión aislada):**
+> 1) Ejecuta \`node ${INIT}\` (debe terminar en \`[HARNESS OK]\`) y lee \`orden.md\` + \`.harness/rules/<área>.md\`.
+> 2) Implementa código + tests reales y registra avances, comandos y hallazgos en este diario.
+> 3) Rellena \`Reporte Final\` (\`Status\`: \`COMPLETADO\` o \`BLOQUEADO\`, \`Resumen\` obligatorio), haz commit semántico y avisa al Orquestador (**NO** ejecutes \`${FINISH}\` ni edites \`STATE.md\`).
+
+## 📝 Diario de Ejecución
+[Anota aquí razonamiento breve, comandos ejecutados y salida de tests o errores]
+
+## ⚠️ Impactos Cruzados
+- [Ninguno por ahora]
+
+## ✅ Reporte Final (Hand-off)
+- **Status:** [COMPLETADO | BLOQUEADO]
+- **Resumen:** [1 frase de qué se entregó o qué bloqueó]
+- **Commit:** [Hash o mensaje sugerido]
+`;
+
+fs.mkdirSync(workspaceDir, { recursive: true });
+const ordenPath = path.join(workspaceDir, 'orden.md');
+const sessionPath = path.join(workspaceDir, 'session.md');
+if (!fs.existsSync(ordenPath)) fs.writeFileSync(ordenPath, ordenTemplate);
+if (!fs.existsSync(sessionPath)) fs.writeFileSync(sessionPath, sessionTemplate);
+
+// ── activeContext.md: una línea en «## En curso» ──────────────────────────────
+let contextRegistered = false;
+function registerInProgress() {
+  if (!fs.existsSync(contextPath)) return;
+  const raw = fs.readFileSync(contextPath, 'utf8'); // releer justo antes de escribir
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  let content = raw.replace(/\r\n/g, '\n');
+  const marker = '## En curso\n';
+  const entry = `- ${taskName}${taskDesc ? ` — ${taskDesc}` : ''} (desde ${timestamp}${paralelo ? ', en paralelo' : ''})`;
+
+  if (!content.includes(marker)) {
+    const anchor = content.indexOf('## Resumen de última sesión');
+    const block = `${marker}${entry}\n\n`;
+    content = anchor !== -1 ? content.slice(0, anchor) + block + content.slice(anchor) : `${content.trimEnd()}\n\n${block}`;
+  } else {
+    const start = content.indexOf(marker) + marker.length;
+    const rest = content.slice(start);
+    const end = rest.search(/\n## |\n*$/);
+    const lines = rest.slice(0, end).split('\n').filter(l => l.startsWith('- ') && !/^- \(ninguna\)/.test(l));
+    if (lines.some(l => l.startsWith(`- ${taskName} `) || l === `- ${taskName}`)) return;
+    lines.push(entry);
+    const tail = rest.slice(end).replace(/^\n+/, '');
+    content = content.slice(0, start) + lines.join('\n') + '\n' + (tail ? `\n${tail}` : '');
+  }
+
+  fs.writeFileSync(contextPath, content.replace(/\n/g, eol));
+  contextRegistered = true;
+}
+
+registerInProgress();
+
+console.log(`✅ Workspace ${reopening ? 'reabierto' : 'creado'}: ${taskName} (${workspaceDir})`);
+if (stateMarked || contextRegistered) {
+  const cambios = [stateMarked ? 'STATE.md → [~]' : '', contextRegistered ? 'activeContext.md → «En curso»' : ''].filter(Boolean).join(' · ');
+  console.log(`📌 Estado actualizado: ${cambios}`);
+}
+if (proposal || taskDesc) {
+  console.log(`🧭 ${[proposal ? `Propuesta: ${proposal.title}` : '', taskDesc ? `Descripción: "${taskDesc}"` : ''].filter(Boolean).join(' · ')}`);
+}
+console.log('Siguiente paso (Orquestador):');
+console.log(`1) Completa objetivo, áreas y criterios en ${ordenPath} (sin escribir código).`);
+console.log(`2) Lanza al Especialista indicando .harness/rules/<área>.md y ${ordenPath}.`);
+console.log(`3) Al recibir su aviso, cierra con: node scripts/${FINISH} --task ${taskName}`);

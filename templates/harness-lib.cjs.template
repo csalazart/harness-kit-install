@@ -1,0 +1,338 @@
+/**
+ * scripts/harness-lib.cjs — lógica común de harness-start, harness-finish e init.
+ * Generado por harness-kit. Se instala con los scripts y se sustituye al actualizar el esqueleto.
+ * No escribe ficheros: analiza STATE.md, comprueba la coherencia de .harness/ y mide el presupuesto de contexto.
+ * Es `.cjs` para que lo carguen por igual los proyectos CommonJS y los de tipo módulo.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+// ── ID de tarea ───────────────────────────────────────────────────────────────
+// ID = token ^[A-Za-z0-9][A-Za-z0-9._-]* seguido inmediatamente de ":".
+const ID_RE = /^([A-Za-z0-9][A-Za-z0-9._-]*):/;
+
+/** ID crudo de una línea «- [marca] ID: …», o null si no tiene esa forma. */
+function idDeLinea(linea) {
+  const m = String(linea).match(/^\s*[-*]\s+\[[ ~xX-]\]\s+(.*)$/);
+  if (!m) return null;
+  const id = m[1].match(ID_RE);
+  return id ? id[1] : null;
+}
+
+/** Saneado para nombres de carpeta: conserva mayúsculas. */
+const sanearId = id => String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
+/** Clave de comparación: saneado y en minúsculas (a.b y a_b son el mismo ID). */
+const normId = id => sanearId(id).toLowerCase();
+
+// ── Parseo de STATE.md ────────────────────────────────────────────────────────
+const TAREA_RE = /^\s*[-*]\s+\[([ ~xX-])\]\s+(\S.*)$/;
+const PLAN_RE = /\[plan\]\(([^)]+)\)/i;
+
+/**
+ * Devuelve {lineas, bloques, tareas}.
+ *  - Se ignoran las líneas dentro de bloques de código ``` y de comentarios HTML <!-- … --> (también multilínea).
+ *  - tarea: {n (índice de línea, desde 0), marca (' ', '~', 'x', '-'), id, idNorm, texto, bloque}.
+ *  - bloque: {titulo, nivel, esPropuesta, plan, inicio, fin}; empieza en cada encabezado ## o ###
+ *    y termina en el siguiente de ese nivel o superior (#### no abre bloque).
+ *  El «backlog» es el conjunto de todas las líneas de tarea del fichero, sea cual sea su sección.
+ */
+function parsearState(texto) {
+  const lineas = String(texto).replace(/\r\n/g, '\n').split('\n');
+  const bloques = [];
+  const tareas = [];
+  let enCodigo = false;
+  let enComentario = false;
+  let actual = null;
+
+  lineas.forEach((original, n) => {
+    // Quitar regiones de comentario HTML (estado entre líneas).
+    let linea = '';
+    let resto = original;
+    while (resto.length) {
+      if (enComentario) {
+        const fin = resto.indexOf('-->');
+        if (fin === -1) { resto = ''; } else { enComentario = false; resto = resto.slice(fin + 3); }
+      } else {
+        const ini = resto.indexOf('<!--');
+        if (ini === -1) { linea += resto; resto = ''; }
+        else { linea += resto.slice(0, ini); enComentario = true; resto = resto.slice(ini + 4); }
+      }
+    }
+    if (/^\s*```/.test(linea)) { enCodigo = !enCodigo; return; }
+    if (enCodigo) return;
+
+    const h = linea.match(/^(#{2,3})\s+(.*)$/);
+    if (h) {
+      const titulo = h[2].trim();
+      const plan = (titulo.match(PLAN_RE) || [])[1] || '';
+      actual = { titulo, nivel: h[1].length, esPropuesta: h[1].length === 3 && PLAN_RE.test(titulo), plan, inicio: n, fin: lineas.length };
+      bloques.push(actual);
+      return;
+    }
+    const t = linea.match(TAREA_RE);
+    if (t) {
+      const id = (t[2].match(ID_RE) || [])[1] || null;
+      tareas.push({ n, marca: t[1].toLowerCase(), id, idNorm: id ? normId(id) : null, texto: t[2].trim(), bloque: actual });
+    }
+  });
+
+  bloques.forEach((b, i) => {
+    for (let j = i + 1; j < bloques.length; j++) if (bloques[j].nivel <= b.nivel) { b.fin = bloques[j].inicio; break; }
+  });
+  return { lineas, bloques, tareas };
+}
+
+/** true si el encabezado es ### y lleva [plan](…); «Sueltas» y «🛑 Decisiones» nunca. */
+function esBloqueDePropuesta(bloque) {
+  return !!(bloque && bloque.nivel === 3 && PLAN_RE.test(bloque.titulo));
+}
+
+/** {id, title, plan} de un bloque de propuesta (para los mensajes y orden.md). */
+function infoPropuesta(bloque) {
+  const t = bloque.titulo.replace(/^▶\s*/, '');
+  return {
+    id: t.split(/\s+[—-]\s+|\s+·\s+/)[0].trim(),
+    title: t.replace(/\s*·?\s*\[[^\]]*\]\([^)]*\)/, '').trim(),
+    plan: bloque.plan,
+  };
+}
+
+/** Tareas que caen dentro de un bloque. */
+const tareasDeBloque = (parseo, bloque) => parseo.tareas.filter(t => t.n > bloque.inicio && t.n < bloque.fin);
+const esAccionable = t => t.marca === ' ' || t.marca === '~';
+
+// ── Reporte Final ─────────────────────────────────────────────────────────────
+// Lista cerrada de las cuatro cadenas de plantilla que escribe el propio kit.
+const MARCADORES = [
+  '[COMPLETADO | BLOQUEADO]',
+  '[1 frase de qué se entregó o qué bloqueó]',
+  '[Hash o mensaje sugerido]',
+  '[Hash o mensaje del commit sugerido]',
+];
+const esMarcador = valor => MARCADORES.includes(String(valor).replace(/\r/g, '').trim());
+
+/** 'COMPLETADO', 'BLOQUEADO' o null (quita corchetes y espacios; sin distinguir mayúsculas). */
+function normalizarStatus(valor) {
+  const v = String(valor == null ? '' : valor).replace(/\r/g, '').trim().replace(/^\[/, '').replace(/\]$/, '').trim().toUpperCase();
+  return v === 'COMPLETADO' || v === 'BLOQUEADO' ? v : null;
+}
+
+// ── Coherencia de .harness/ (la usa el stub de init.cjs) ──────────────────────
+/**
+ * Invariantes: 1) [~] ⇔ carpeta de workspace (Error); 2) IDs únicos (Error si hay marca o carpeta, si no Aviso);
+ * 3) enlace [plan](…) roto (Aviso). `check(desc, ok, msg)` una vez por invariante de tipo Error;
+ * `warn(msg)` una vez por ID repetido y una vez por enlace roto.
+ */
+function comprobarCoherencia(raiz, { check, warn }) {
+  const harness = path.join(raiz, '.harness');
+  const statePath = path.join(harness, 'STATE.md');
+  if (!fs.existsSync(statePath)) return;
+  const parseo = parsearState(fs.readFileSync(statePath, 'utf8'));
+  const wsRoot = path.join(harness, 'workspaces');
+  const carpetas = fs.existsSync(wsRoot)
+    ? fs.readdirSync(wsRoot, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name) : [];
+  const carpetasNorm = new Set(carpetas.map(normId));
+
+  const abiertas = parseo.tareas.filter(t => esAccionable(t));
+  console.log('  ℹ️   Tareas abiertas ([ ] y [~]) en STATE: ' + abiertas.length);
+
+  // Invariante 1
+  const v1 = [];
+  const conMarca = new Set(parseo.tareas.filter(t => t.marca === '~' && t.id).map(t => t.idNorm));
+  parseo.tareas.filter(t => t.marca === '~' && t.id && !carpetasNorm.has(t.idNorm))
+    .forEach(t => v1.push(`${t.id} está [~] pero no tiene carpeta en .harness/workspaces/: reabre con start`));
+  carpetas.filter(c => !conMarca.has(normId(c)))
+    .forEach(c => v1.push(`la carpeta workspaces/${c} no tiene línea [~] en STATE.md: termina con finish o corrige la marca`));
+  check('Marcas [~] de STATE.md y carpetas de workspaces coherentes', v1.length === 0, v1.join(' | '));
+
+  // Invariante 2
+  const v2 = [];
+  const grupos = new Map();
+  parseo.tareas.filter(t => t.id).forEach(t => { if (!grupos.has(t.idNorm)) grupos.set(t.idNorm, []); grupos.get(t.idNorm).push(t); });
+  for (const [idNorm, ts] of grupos) {
+    if (ts.length < 2) continue;
+    const acc = ts.filter(esAccionable);
+    const id = ts[0].id;
+    if (acc.length > 1 && (acc.some(t => t.marca === '~') || carpetasNorm.has(idNorm))) {
+      v2.push(`ID repetido ${id} con marca [~] o workspace: corrige los IDs en STATE.md`);
+    } else {
+      warn(`ID repetido en STATE.md: ${id} (${ts.length} líneas)`);
+    }
+  }
+  check('IDs de tarea únicos en STATE.md', v2.length === 0, v2.join(' | '));
+
+  // Invariante 3
+  parseo.bloques.filter(esBloqueDePropuesta).forEach(b => {
+    const ruta = b.plan.split('#')[0];
+    if (!ruta || /^[a-z][a-z0-9+.-]*:/i.test(ruta)) return;
+    if (!fs.existsSync(path.join(harness, ruta))) warn(`el plan enlazado no existe: ${b.plan}: créalo o corrige el enlace`);
+  });
+
+  medirPresupuestoContexto(raiz, { detalle: process.argv.includes('--budget') });
+}
+
+// ── Presupuesto de contexto (silencioso bajo umbral; --budget muestra desglose) ─
+const UMBRAL_TOKENS_CONTEXTO = 2500;
+const IMPORT_MD_RE = /^@([A-Za-z0-9_./-]+\.md)\s*$/;
+
+function quitarComentariosLinea(resto, estado) {
+  let limpia = '';
+  while (resto.length) {
+    if (estado.enComentario) {
+      const fin = resto.indexOf('-->');
+      if (fin === -1) { resto = ''; } else { estado.enComentario = false; resto = resto.slice(fin + 3); }
+    } else {
+      const ini = resto.indexOf('<!--');
+      if (ini === -1) { limpia += resto; resto = ''; }
+      else { limpia += resto.slice(0, ini); estado.enComentario = true; resto = resto.slice(ini + 4); }
+    }
+  }
+  return limpia;
+}
+
+function extraerImportsNivel1(textoLf) {
+  const refs = [];
+  const estado = { enComentario: false };
+  let enCodigo = false;
+  for (const original of textoLf.split('\n')) {
+    const limpia = quitarComentariosLinea(original, estado);
+    if (/^\s*```/.test(limpia)) { enCodigo = !enCodigo; continue; }
+    if (enCodigo) continue;
+    const m = IMPORT_MD_RE.exec(limpia);
+    if (m) refs.push(m[1]);
+  }
+  return refs;
+}
+
+function desglosarSeccionesMd(textoLf, prefijo = '') {
+  const lineas = textoLf.split('\n');
+  const estado = { enComentario: false };
+  let enCodigo = false;
+  const cubos = [];
+  let actual = { nombre: `${prefijo}(cabecera)`, trozos: [] };
+  cubos.push(actual);
+
+  lineas.forEach((original, idx) => {
+    const conSalto = idx < lineas.length - 1 ? original + '\n' : original;
+    const limpia = quitarComentariosLinea(original, estado);
+    if (/^\s*```/.test(limpia)) {
+      enCodigo = !enCodigo;
+      actual.trozos.push(conSalto);
+      return;
+    }
+    if (!enCodigo) {
+      const h = /^##\s+(.*)$/.exec(limpia);
+      if (h) {
+        actual = { nombre: `${prefijo}## ${h[1].trim()}`, trozos: [conSalto] };
+        cubos.push(actual);
+        return;
+      }
+    }
+    actual.trozos.push(conSalto);
+  });
+
+  return cubos
+    .map(c => {
+      const contenido = c.trozos.join('');
+      const bytes = Buffer.byteLength(contenido, 'utf8');
+      return { nombre: c.nombre, bytes, tokens: Math.ceil(bytes / 4) };
+    })
+    .filter(c => c.bytes > 0);
+}
+
+function descubrirEntradasContexto(raiz) {
+  const candidatos = ['AGENTS.md', 'CLAUDE.md', 'GEMINI.md'];
+  const agentsJson = path.join(raiz, 'scripts', 'harness-agents.json');
+  if (fs.existsSync(agentsJson)) {
+    try {
+      const matrix = JSON.parse(fs.readFileSync(agentsJson, 'utf8'));
+      for (const a of (matrix && matrix.agents) || []) {
+        if (a && typeof a.instructions === 'string' && a.instructions.trim()) {
+          candidatos.push(a.instructions.trim());
+        }
+      }
+    } catch { /* matriz inválida o ilegible: continuar con los candidatos base */ }
+  }
+  const vistos = new Set();
+  const res = [];
+  for (const rel of candidatos) {
+    const norm = rel.replace(/\\/g, '/');
+    if (vistos.has(norm)) continue;
+    vistos.add(norm);
+    const abs = path.join(raiz, rel);
+    try {
+      if (fs.existsSync(abs) && fs.statSync(abs).isFile()) res.push({ rel: norm, abs });
+    } catch { /* ignorar symlinks rotos */ }
+  }
+  return res;
+}
+
+function medirPresupuestoContexto(raiz, { detalle = false } = {}) {
+  let realRaiz;
+  try { realRaiz = fs.realpathSync(raiz); } catch { return { umbral: UMBRAL_TOKENS_CONTEXTO, entradas: [] }; }
+  const confinada = real => real === realRaiz || real.startsWith(realRaiz + path.sep);
+  const entradas = [];
+
+  for (const item of descubrirEntradasContexto(raiz)) {
+    let realEntry;
+    try { realEntry = fs.realpathSync(item.abs); } catch { continue; }
+    if (!confinada(realEntry)) continue;
+
+    const vistosReal = new Set([realEntry]);
+    const rawEntry = fs.readFileSync(item.abs, 'utf8').replace(/\r\n/g, '\n');
+    const cargados = [{ rel: item.rel, lf: rawEntry, esImport: false }];
+    const importados = [];
+
+    for (const ref of extraerImportsNivel1(rawEntry)) {
+      const candAbs = path.resolve(path.dirname(item.abs), ref);
+      let realCand;
+      try {
+        if (!fs.existsSync(candAbs) || !fs.statSync(candAbs).isFile()) continue;
+        realCand = fs.realpathSync(candAbs);
+      } catch { continue; }
+      if (!confinada(realCand) || vistosReal.has(realCand)) continue;
+      vistosReal.add(realCand);
+      const relCand = path.relative(realRaiz, realCand).split(path.sep).join('/');
+      const rawCand = fs.readFileSync(realCand, 'utf8').replace(/\r\n/g, '\n');
+      cargados.push({ rel: relCand, lf: rawCand, esImport: true });
+      importados.push(relCand);
+    }
+
+    const bytes = cargados.reduce((acc, f) => acc + Buffer.byteLength(f.lf, 'utf8'), 0);
+    const tokens = Math.ceil(bytes / 4);
+    const secciones = cargados
+      .flatMap(f => desglosarSeccionesMd(f.lf, f.esImport ? `@${f.rel} > ` : ''))
+      .sort((a, b) => b.bytes - a.bytes);
+
+    entradas.push({ archivo: item.rel, importados, bytes, tokens, secciones });
+  }
+
+  if (detalle) {
+    if (entradas.length > 0) {
+      console.log(`  📊  Presupuesto de contexto (umbral orientativo: ${UMBRAL_TOKENS_CONTEXTO} tokens):`);
+      for (const e of entradas) {
+        const extra = e.importados.length ? ` (+ ${e.importados.map(x => '@' + x).join(', ')})` : '';
+        const marca = e.tokens > UMBRAL_TOKENS_CONTEXTO ? `⚠️ (> ${UMBRAL_TOKENS_CONTEXTO})` : '✅';
+        console.log(`      • ${e.archivo}${extra}: ${e.bytes} B · ≈${e.tokens} tokens ${marca}`);
+        for (const s of e.secciones) {
+          console.log(`          - ${s.nombre}: ${s.bytes} B (≈${s.tokens} tokens)`);
+        }
+      }
+    }
+  } else {
+    const excedidas = entradas.filter(e => e.tokens > UMBRAL_TOKENS_CONTEXTO);
+    if (excedidas.length > 0) {
+      const resumen = excedidas.map(e => `${e.archivo} ≈${e.tokens} tokens`).join(', ');
+      const initScript = fs.existsSync(path.join(raiz, 'init.cjs')) ? 'init.cjs' : 'init.js';
+      console.log(`  ℹ️   Presupuesto de contexto: ${resumen} (> ${UMBRAL_TOKENS_CONTEXTO}) — ver desglose con "node ${initScript} --budget"`);
+    }
+  }
+
+  return { umbral: UMBRAL_TOKENS_CONTEXTO, entradas };
+}
+
+module.exports = {
+  idDeLinea, normId, sanearId, parsearState, esBloqueDePropuesta, infoPropuesta, tareasDeBloque, esAccionable,
+  MARCADORES, esMarcador, normalizarStatus, comprobarCoherencia, UMBRAL_TOKENS_CONTEXTO, medirPresupuestoContexto,
+};

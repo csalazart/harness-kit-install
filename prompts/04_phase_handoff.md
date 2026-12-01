@@ -10,19 +10,17 @@ Hemos terminado el trabajo de esta sesión. Ejecuta el protocolo de cierre:
 
 ## 1. Verificación final
 
-Ejecuta el criterio de verificación de lo que acabas de implementar:
-[El agente debe saber cuál es — está en orden.md sección "Criterios de aceptación"]
+Ejecuta los comandos de verificación reales (tests, linter o build) de lo que acabas de implementar, según la sección "Criterios de aceptación" de `orden.md`:
 
-  node init.js
-
-- Si termina con [HARNESS OK] → continuar con el cierre
-- Si termina con [HARNESS FAIL] → NO hacer hand-off. Resolver el problema primero.
+- Si todos pasan sin errores → continuar con el cierre
+- Si alguno falla → NO hacer hand-off ni commit. Resolver el problema o documentar el bloqueo primero.
 
 ## 2. Completar session.md
 
 Rellena la sección "Reporte Final" del workspace con:
-- **Status:** COMPLETADO | BLOQUEADO
-- **Commit:** mensaje sugerido para el commit
+- **Status:** COMPLETADO o BLOQUEADO (una sola palabra, sin corchetes)
+- **Resumen:** una frase de qué se entregó o qué bloqueó (obligatorio; `harness-finish` falla si queda sin rellenar)
+- **Commit:** mensaje sugerido para el commit (opcional)
 - Impactos cruzados detectados (si los hay)
 - Próxima acción recomendada
 
@@ -39,7 +37,7 @@ Escribe una sola línea al director:
   "done → tarea [nombre] lista para cierre"
 
 El orquestador ejecutará:
-  node scripts/harness-finish.js --task [nombre]
+  node scripts/harness-finish.cjs --task [nombre]
 
 Esto archivará session.md en .harness/logs/, marcará la tarea en STATE.md y limpiará el workspace.
 
