@@ -1,26 +1,49 @@
 {
   "hooks": {
-    "PostToolUse": [
+    "SessionStart": [
       {
-        "matcher": "Edit|Write",
-        "command": "node init.js"
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node init.cjs"
+          }
+        ]
       }
     ],
-    "Stop": [
+    "PreToolUse": [
       {
-        "command": "node init.js"
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/harness-guard-env.cjs\""
+          }
+        ]
       }
     ]
   },
   "permissions": {
     "allow": [
       "Bash(node init.js*)",
+      "Bash(node init.cjs*)",
       "Bash(node scripts/*)",
       "Bash(git add *)",
       "Bash(git commit -m *)",
       "Bash(git status*)",
       "Bash(git log*)"
     ],
-    "deny": []
+    "deny": [
+      "Read(**/.env)",
+      "Edit(**/.env)",
+      "Read(**/.env.local)",
+      "Edit(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Edit(**/.env.*.local)",
+      "Read(**/.env.production)",
+      "Edit(**/.env.production)",
+      "Read(**/.env.prod)",
+      "Edit(**/.env.prod)"
+    ]
   }
 }

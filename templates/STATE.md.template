@@ -1,18 +1,33 @@
 # 🧠 STATE — Estado Global del Proyecto
-> Única fuente de verdad del proyecto.
-> **Orquestador:** Planifica aquí y actualiza decisiones. Usa `node scripts/harness-start.js --task <id>` para preparar un área de trabajo.
-> **Especialista:** NO toques esto. Usa `node scripts/harness-finish.js --task <id>` al terminar tu tarea para que se marque sola.
+> Única fuente de verdad del backlog.
+> **Orquestador:** agrupa las tareas por propuesta (un plan en `.harness/plans/`) y abre cada una con `node scripts/harness-start.cjs --task <ID>`.
+> **Especialista:** NO toques esto. `node scripts/harness-finish.cjs --task <ID>` marca la tarea al terminar.
+>
+> Marcas: `[ ]` pendiente · `[~]` en curso (tiene workspace) · `[x]` hecha · `[-]` descartada.
+> `▶` = propuesta activa (normalmente una). El ID de la tarea lleva el prefijo de su propuesta (`ABC-T1`).
+> Al cerrar una propuesta, su bloque sale de aquí: sigue «Cierre manual de una propuesta» en `docs/AGENTS_REFERENCE.md`.
+> `### Sueltas` agrupa tareas sin propuesta (IDs libres). Lo que decide el usuario se anota en `## 🛑 Decisiones y Bloqueos Activos`.
+> Una propuesta es un bloque `###` con enlace `[plan](…)`. El ejemplo de abajo está en un bloque de código: no cuenta
+> como tarea ni como enlace; copia su forma y añade tus bloques fuera de él.
+
+```markdown
+### ▶ ABC — [Nombre de la propuesta] · aprobada · [plan](plans/plan-abc.md)
+- [ ] ABC-T1: [Descripción corta]
+```
 
 ## 🎯 Backlog de Tareas
-- [ ] Tarea 1: [Descripción corta]
+
+### Sueltas
+- [ ] FIX-1: [Tarea pequeña sin propuesta]
 
 ## 🛑 Decisiones y Bloqueos Activos
 - **Decisiones recientes:**
-  - 
+  -
 - **Bloqueos / Impactos Cruzados:**
-  - 
+  -
 
 ## 🛡️ Criterios Universales
 1. Todo código nuevo debe ejecutarse sin errores.
-2. `node init.js` debe retornar `[HARNESS OK]`.
-3. Nunca borrar archivos a mano. Usa siempre los scripts `harness:start` y `harness:finish`.
+2. Al iniciar sesión, `node init.cjs` debe retornar `[HARNESS OK]`.
+3. Un workspace a la vez por defecto; en paralelo solo con `--paralelo` (máximo 3) y declarando las áreas que toca.
+4. Nunca borrar archivos a mano. Usa siempre los scripts `harness-start` y `harness-finish`.

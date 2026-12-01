@@ -1,8 +1,15 @@
+---
+name: doc-code-audit
+description: Carea la documentación del proyecto contra el código real usando el motor de código (codebase-memory o codegraph) e informa de afirmaciones fantasma o desplazadas. Solo perfiles CODE/MIXTO con motor instalado.
+context: fork
+allowed-tools: Read, Grep, Glob, Write
+argument-hint: "[ruta] [--orphans]"
+---
 # Skill: doc-code-audit
 
 > Carea la documentación del proyecto contra el código real (grafo de código:
 > `codebase-memory-mcp` o `codegraph`, según el campo `Motor de código` de
-> `.harness/PROFILE.md`). Requiere un motor de código instalado (ver `docs/KNOWLEDGE_GRAPHS.md`).
+> `.harness/PROFILE.md`). Requiere un motor de código instalado (ver las guías en la carpeta externa del kit: `docs/busqueda/`).
 
 ## Disponibilidad por perfil
 
@@ -15,7 +22,7 @@ Lee `.harness/PROFILE.md` primero.
 ## Alcance
 
 - Sin argumentos → `.harness/rules/` + `docs/`
-- Con un argumento (ruta) → esa ruta
+- Con un argumento (ruta) → esa ruta (`$ARGUMENTS`)
 
 ## Algoritmo
 
@@ -43,6 +50,10 @@ Lee `.harness/PROFILE.md` primero.
    | Afirmación | doc:línea | Veredicto | Ubicación real |
    ```
 
+## Salida (el skill corre en un subagente aislado)
+
+Devuelve **solo** el informe final: máximo ~40 filas, FANTASMA y DESPLAZADA primero; si hay más, resume el resto en un recuento. No pegues salidas crudas del grafo de código.
+
 ## Requisitos de rigor (heredados de la disciplina de veracidad del kit)
 
 - **Nunca** marcar CONFIRMADA sin un resultado real de la consulta al grafo de código (`search_graph` / `codegraph_explore`).
@@ -61,7 +72,7 @@ encontrando. Expande la búsqueda del paso 2 contra ese vocabulario — no asuma
 
 ## Niveles de evidencia
 
-Aplica el mismo principio con cualquier motor (ver `docs/KNOWLEDGE_GRAPHS.md` §6 y §6-bis):
+Aplica el mismo principio con cualquier motor (ver las guías en la carpeta externa del kit: `docs/busqueda/`):
 **cobertura limpia ≠ prueba de completitud.** Un `check_index_coverage` limpio (codebase-memory)
 en las rutas auditadas significa que no hay hueco registrado, no que el careo es exhaustivo;
 con codegraph, un índice sin sincronizar (`codegraph status`) tampoco prueba ausencia.

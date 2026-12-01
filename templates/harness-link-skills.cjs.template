@@ -1,0 +1,331 @@
+#!/usr/bin/env node
+/**
+ * harness-link-skills.cjs — Copia los skills canónicos de .harness/skills/ a cada agente IA detectado
+ * Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
+ *
+ * USO:
+ *   node scripts/harness-link-skills.cjs                    # agentes detectados en el proyecto
+ *   node scripts/harness-link-skills.cjs --list             # muestra la matriz y qué se detecta
+ *   node scripts/harness-link-skills.cjs --agents=claude-code,gemini-cli
+ *   node scripts/harness-link-skills.cjs --all              # todos los agentes con carpeta propia
+ *   node scripts/harness-link-skills.cjs --dry-run          # no escribe ficheros ni .gitignore
+ *   node scripts/harness-link-skills.cjs --no-gitignore     # no actualiza .gitignore
+ *   node scripts/harness-link-skills.cjs --migrar-agents    # copia a .harness/skills lo que falte de .agents/skills (heredado), sin borrar
+ *   node scripts/harness-link-skills.cjs --source DIR --root DIR
+ *
+ * MODELO:
+ *   - .harness/skills/ es la única fuente canónica que se versiona en Git.
+ *   - En cada agente detectado (.claude/skills/, .gemini/skills/, …) se copian los ficheros
+ *     y subcarpetas de .harness/skills/ sin tocar otros skills propios del proyecto.
+ *   - Las rutas copiadas se registran en .gitignore entre marcas `# harness-kit:skills`
+ *     para evitar copias duplicadas en Git sin ocultar skills propios del proyecto.
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+// ─────────────────────────────────────────────────────────────
+// Argumentos
+// ─────────────────────────────────────────────────────────────
+
+const argv = process.argv.slice(2);
+function flag(name) { return argv.includes(`--${name}`); }
+function option(name) {
+  const eq = argv.find(a => a.startsWith(`--${name}=`));
+  if (eq) return eq.slice(name.length + 3);
+  const i = argv.indexOf(`--${name}`);
+  return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : null;
+}
+
+const SCRIPT_DIR = __dirname;
+const ROOT = path.resolve(
+  option('root') || (path.basename(SCRIPT_DIR) === 'scripts' ? path.dirname(SCRIPT_DIR) : process.cwd())
+);
+const SOURCE = path.resolve(option('source') || path.join(ROOT, '.harness', 'skills'));
+const DRY = flag('dry-run');
+const NO_GITIGNORE = flag('no-gitignore');
+const PROJECT = (() => {
+  if (!'{{PROJECT_NAME}}'.startsWith('{{')) return '{{PROJECT_NAME}}';
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).name || path.basename(ROOT); }
+  catch { return path.basename(ROOT); }
+})();
+
+// ─────────────────────────────────────────────────────────────
+// Matriz de agentes
+// ─────────────────────────────────────────────────────────────
+
+const MATRIX_PATH = path.join(SCRIPT_DIR, 'harness-agents.json');
+if (!fs.existsSync(MATRIX_PATH)) {
+  console.error(`  ❌  Falta ${MATRIX_PATH} (matriz de agentes). Cópialo desde {KIT}/templates/.`);
+  process.exit(1);
+}
+const MATRIX = JSON.parse(fs.readFileSync(MATRIX_PATH, 'utf8'));
+const AGENTS = MATRIX.agents;
+
+function isDetected(agent) {
+  return (agent.detect || []).some(p => fs.existsSync(path.join(ROOT, p)));
+}
+
+// ─────────────────────────────────────────────────────────────
+// Selección de agentes
+// ─────────────────────────────────────────────────────────────
+
+if (flag('list')) {
+  console.log(`\n  Matriz de agentes (${MATRIX_PATH})\n`);
+  for (const a of AGENTS) {
+    const det = isDetected(a) ? 'detectado' : (a.always ? 'siempre  ' : 'no       ');
+    console.log(`  ${det}  ${a.id.padEnd(16)} skills: ${String(a.skills || '(sin carpeta propia)').padEnd(24)} instrucciones: ${a.instructions || '(lee AGENTS.md)'}`);
+  }
+  console.log('');
+  process.exit(0);
+}
+
+const requested = (option('agents') || '').split(',').map(s => s.trim()).filter(Boolean);
+const unknown = requested.filter(id => !AGENTS.some(a => a.id === id));
+if (unknown.length) {
+  console.error(`  ❌  Agentes desconocidos: ${unknown.join(', ')}. Usa --list para ver los válidos.`);
+  process.exit(1);
+}
+
+const selected = AGENTS.filter(a =>
+  flag('all') || a.always || requested.includes(a.id) || isDetected(a)
+);
+
+// ─────────────────────────────────────────────────────────────
+// Helpers de copia y .gitignore
+// ─────────────────────────────────────────────────────────────
+
+const rel = p => path.relative(ROOT, p).split(path.sep).join('/');
+
+function hasLstat(p) {
+  try { fs.lstatSync(p); return true; } catch { return false; }
+}
+
+function removeSymbolicLinkOnly(target) {
+  try {
+    fs.unlinkSync(target);
+  } catch {
+    fs.rmdirSync(target);
+  }
+}
+
+function copyEntryRecursive(src, dest) {
+  if (hasLstat(dest) && fs.lstatSync(dest).isSymbolicLink()) {
+    removeSymbolicLinkOnly(dest);
+  }
+  const st = fs.statSync(src);
+  if (st.isDirectory()) {
+    fs.mkdirSync(dest, { recursive: true });
+    let count = 0;
+    for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+      count += copyEntryRecursive(path.join(src, entry.name), path.join(dest, entry.name));
+    }
+    return count;
+  }
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.copyFileSync(src, dest);
+  return 1;
+}
+
+function syncIgnoreBlock(newIgnorePatterns) {
+  if (DRY || NO_GITIGNORE || newIgnorePatterns.length === 0) return false;
+  const gitignorePath = path.join(ROOT, '.gitignore');
+  const OPEN = '# harness-kit:skills';
+  const CLOSE = '# harness-kit:skills end';
+
+  const raw = fs.existsSync(gitignorePath) ? fs.readFileSync(gitignorePath, 'utf8') : '';
+  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+  const lines = raw ? raw.replace(/\r\n/g, '\n').split('\n') : [];
+
+  const openIdx = lines.findIndex(l => l.trim() === OPEN);
+  const closeIdx = openIdx !== -1 ? lines.findIndex((l, idx) => idx > openIdx && l.trim() === CLOSE) : -1;
+
+  // Conservar rutas de otros agentes sincronizados antes que sigan existiendo en disco
+  const prevManaged = (openIdx !== -1 && closeIdx !== -1)
+    ? lines.slice(openIdx + 1, closeIdx).map(l => l.trim()).filter(l => l && !l.startsWith('#'))
+    : [];
+  const outsideLines = (openIdx !== -1 && closeIdx !== -1)
+    ? [...lines.slice(0, openIdx), ...lines.slice(closeIdx + 1)]
+    : [...lines];
+
+  // Si el usuario ya ignora la carpeta padre completa (p. ej. `.claude/skills/`), no duplicar
+  const coveredOutside = pat => {
+    const clean = pat.replace(/^\//, '').replace(/\/$/, '');
+    const parent = path.posix.dirname(clean);
+    return outsideLines.some(rawLine => {
+      const l = rawLine.trim().replace(/^\//, '').replace(/\/$/, '');
+      return l === clean || l === parent;
+    });
+  };
+
+  const mergedSet = new Set();
+  for (const p of prevManaged) {
+    const diskRel = p.replace(/^\//, '').replace(/\/$/, '');
+    if (fs.existsSync(path.join(ROOT, diskRel)) && !coveredOutside(p)) mergedSet.add(p);
+  }
+  for (const p of newIgnorePatterns) {
+    if (!coveredOutside(p)) mergedSet.add(p);
+  }
+
+  const finalManaged = [...mergedSet].sort();
+  if (finalManaged.length === 0 && openIdx === -1) return false;
+
+  const block = finalManaged.length > 0 ? [OPEN, ...finalManaged, CLOSE] : [];
+  let updated;
+  if (openIdx !== -1 && closeIdx !== -1) {
+    updated = [...lines.slice(0, openIdx), ...block, ...lines.slice(closeIdx + 1)];
+  } else {
+    updated = [...outsideLines];
+    while (updated.length && updated[updated.length - 1] === '') updated.pop();
+    if (updated.length > 0) updated.push('');
+    updated.push(...block, '');
+  }
+
+  const nextContent = updated.join('\n').replace(/\n*$/, '\n').replace(/\n/g, eol);
+  if (nextContent === raw) return false;
+  fs.writeFileSync(gitignorePath, nextContent);
+  return true;
+}
+
+// ─────────────────────────────────────────────────────────────
+// Migración de skills heredados: .agents/skills → .harness/skills (--migrar-agents)
+// Versiones antiguas del kit guardaban los skills en .agents/skills. Copia solo lo que falta
+// en la fuente canónica; nunca sobrescribe ni borra, y no sigue symlinks (se listan).
+// ─────────────────────────────────────────────────────────────
+
+function treeHash(p) {
+  const h = require('crypto').createHash('sha1');
+  (function walk(q, r) {
+    if (fs.statSync(q).isDirectory()) {
+      for (const e of fs.readdirSync(q).sort()) walk(path.join(q, e), r + '/' + e);
+    } else {
+      h.update(r + '|' + fs.readFileSync(q).toString('utf8').split(String.fromCharCode(13)).join('') + '|');
+    }
+  })(p, '');
+  return h.digest('hex');
+}
+
+function migrateLegacyAgents() {
+  const legacy = path.join(ROOT, '.agents', 'skills');
+  console.log('  Migración .agents/skills → ' + (rel(SOURCE) || '.') + (DRY ? '  (dry-run)' : ''));
+  if (!fs.existsSync(legacy) || path.resolve(legacy) === SOURCE) {
+    console.log('  ℹ️  No hay .agents/skills que migrar.\n');
+    return;
+  }
+  let copied = 0, same = 0;
+  const conflicts = [], links = [];
+  for (const e of fs.readdirSync(legacy)) {
+    const from = path.join(legacy, e), to = path.join(SOURCE, e);
+    if (fs.lstatSync(from).isSymbolicLink()) {
+      let tgt = '';
+      try { tgt = fs.readlinkSync(from); } catch { /* sin destino legible */ }
+      links.push(e + ' → ' + tgt);
+      continue;
+    }
+    if (!hasLstat(to)) {
+      if (!DRY) copyEntryRecursive(from, to);
+      copied++;
+      console.log('  ➕  ' + e + ' copiado' + (DRY ? ' (simulado)' : ''));
+    } else if (treeHash(from) === treeHash(to)) {
+      same++;
+    } else {
+      conflicts.push(e);
+    }
+  }
+  console.log('  Copiados: ' + copied + ' · ya idénticos: ' + same + ' · en conflicto: ' + conflicts.length + ' · symlinks: ' + links.length);
+  conflicts.forEach(c => console.log('  ⚠️  ' + c + ': existe en ambos sitios con contenido distinto — NO se sobrescribe; decide cuál conservar'));
+  links.forEach(l => console.log('  ⚠️  symlink no seguido: ' + l + ' — resuélvelo a mano (los symlinks con ruta absoluta se rompen en otra máquina)'));
+  console.log('  ℹ️  .agents/ no se borra. Cuando confirmes la migración: git rm -r --cached .agents/skills y revisa skills-lock.json.\n');
+}
+
+if (flag('migrar-agents')) migrateLegacyAgents();
+
+// ─────────────────────────────────────────────────────────────
+// Main
+// ─────────────────────────────────────────────────────────────
+
+console.log('\n══════════════════════════════════════════════════');
+console.log(`  HARNESS SYNC SKILLS — ${PROJECT}${DRY ? '  (dry-run)' : ''}`);
+console.log('══════════════════════════════════════════════════\n');
+
+if (!fs.existsSync(SOURCE)) {
+  console.log(`  ⚠️  No existe ${rel(SOURCE) || SOURCE} — nada que copiar.`);
+  console.log('     Crea al menos un skill en esa carpeta y vuelve a ejecutar.\n');
+  console.log('══════════════════════════════════════════════════\n');
+  process.exit(0);
+}
+
+const sourceEntries = fs.readdirSync(SOURCE, { withFileTypes: true });
+console.log(`  Fuente : ${rel(SOURCE) || '.'} (${sourceEntries.length} skill(s))`);
+console.log(`  Agentes: ${selected.length ? selected.map(a => a.id).join(', ') : '(ninguno detectado)'}\n`);
+
+const done = new Map();
+const ignorePatterns = [];
+let ok = 0, failed = 0;
+
+for (const agent of selected) {
+  if (!agent.skills) {
+    console.log(`  ℹ️  ${agent.name}: sin carpeta propia — lee .harness/skills/ bajo demanda`);
+    continue;
+  }
+  const target = path.join(ROOT, agent.skills);
+
+  if (done.has(target)) {
+    console.log(`  ✅  ${agent.name}: comparte ${agent.skills}/`);
+    continue;
+  }
+
+  let status;
+  try {
+    let wasSymlink = false;
+    if (fs.existsSync(target) || (() => { try { fs.lstatSync(target); return true; } catch { return false; } })()) {
+      const st = fs.lstatSync(target);
+      if (st.isSymbolicLink()) {
+        wasSymlink = true;
+        if (!DRY) removeSymbolicLinkOnly(target);
+      } else if (!st.isDirectory()) {
+        status = { ok: false, msg: `${agent.skills} existe y no es una carpeta — revísalo a mano` };
+      }
+    }
+
+    if (!status) {
+      if (DRY) {
+        const notaEnlace = wasSymlink ? ' (sustituiría enlace previo por copia)' : '';
+        status = { ok: true, msg: `se copiarían ${sourceEntries.length} skill(s) → ${agent.skills}/${notaEnlace}` };
+      } else {
+        fs.mkdirSync(target, { recursive: true });
+        let filesCopied = 0;
+        for (const entry of sourceEntries) {
+          const srcPath = path.join(SOURCE, entry.name);
+          const dstPath = path.join(target, entry.name);
+          filesCopied += copyEntryRecursive(srcPath, dstPath);
+          const relDst = rel(dstPath) + (entry.isDirectory() ? '/' : '');
+          if (!relDst.startsWith('..')) ignorePatterns.push(relDst);
+        }
+        const notaEnlace = wasSymlink ? ', enlace previo sustituido por copia' : '';
+        status = { ok: true, msg: `${sourceEntries.length} skill(s) copiados (${filesCopied} fichero(s)) → ${agent.skills}/${notaEnlace}` };
+      }
+    }
+  } catch (err) {
+    status = { ok: false, msg: `error al copiar a ${agent.skills}/: ${err.message}` };
+  }
+
+  done.set(target, true);
+  console.log(`  ${status.ok ? '✅' : '❌'}  ${agent.name}: ${status.msg}`);
+  status.ok ? ok++ : failed++;
+}
+
+if (syncIgnoreBlock(ignorePatterns)) {
+  console.log('  📝  .gitignore actualizado (# harness-kit:skills)');
+}
+
+console.log('\n══════════════════════════════════════════════════');
+if (failed === 0) {
+  console.log(`  ✅  [SKILLS OK] — ${ok} destino(s) sincronizados por copia`);
+} else {
+  console.log(`  ❌  [SKILLS PARCIAL] — ${ok} OK · ${failed} fallido(s)`);
+  console.log('      Revisa los errores de arriba y vuelve a ejecutar.');
+}
+console.log('══════════════════════════════════════════════════\n');
+
+process.exit(failed > 0 ? 1 : 0);

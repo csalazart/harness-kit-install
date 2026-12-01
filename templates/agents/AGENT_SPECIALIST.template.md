@@ -2,9 +2,9 @@
 name: {{AGENT_NAME_SLUG}}
 description: >
   Especialista en {{AGENT_AREA}} para {{PROJECT_NAME}}.
-  Lee orden.md del workspace asignado, implementa la tarea, escribe tests,
-  verifica con node init.js y documenta el resultado en session.md.
-  Nunca cierra su propio workspace — avisa al orquestador para que ejecute harness-finish.js.
+  Al abrir sesión verifica el entorno con node init.cjs, lee orden.md del workspace asignado,
+  implementa la tarea con tests reales y documenta el resultado en session.md.
+  Nunca cierra su propio workspace — avisa al orquestador para que ejecute harness-finish.cjs.
 tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -17,7 +17,7 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 ## Protocolo de este agente
 
 ### Al iniciar la sesión
-1. **Ejecutar `node init.js`** — si falla, resolver antes de tocar nada
+1. **Ejecutar `node init.cjs`** — si falla, resolver antes de tocar nada
 2. Leer este fichero completo
 3. **Leer `orden.md`** del workspace asignado — entender exactamente qué se debe lograr y con qué criterios
 4. Leer `.harness/STATE.md` — decisiones de otros agentes que impacten esta área
@@ -33,13 +33,14 @@ tools: Read, Write, Edit, Glob, Grep, Bash
 ### Al terminar la sesión
 1. Marcar cada criterio cumplido en `orden.md` (`- [x] criterio`)
 2. Completar la sección "Reporte Final" de `session.md`:
-   - **Status:** COMPLETADO | BLOQUEADO
-   - **Commit:** mensaje sugerido
+   - **Status:** COMPLETADO o BLOQUEADO (una sola palabra, sin corchetes)
+   - **Resumen:** una frase de qué se entregó o qué bloqueó (obligatorio; `harness-finish` falla si queda sin rellenar)
+   - **Commit:** mensaje sugerido (opcional)
    - Impactos cruzados detectados
-3. Ejecutar `node init.js` — debe terminar con `[HARNESS OK]`
+3. Ejecutar los comandos de verificación y tests reales de la tarea (ver `orden.md` y Criterios de verificación)
 4. Hacer git commit: `"feat({{AGENT_AREA}}): [descripción breve]"`
 5. Notificar al orquestador: `"done → tarea {nombre} lista para cierre"`
-6. **No cerrar el workspace** — el orquestador ejecuta `harness-finish.js`
+6. **No cerrar el workspace** — el orquestador ejecuta `harness-finish.cjs`
 
 ---
 

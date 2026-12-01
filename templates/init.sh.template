@@ -5,7 +5,7 @@
 # USO: ./init.sh
 # Devuelve exit 0 si todo OK, exit 1 si hay errores.
 #
-# NOTA: Se recomienda usar init.js (Node.js, cross-platform) en lugar de este script.
+# NOTA: Se recomienda usar init.cjs (Node.js, cross-platform) en lugar de este script.
 #       init.sh es una alternativa para entornos Bash puros sin Node.js disponible.
 #       Ambos scripts verifican las mismas condiciones y emiten los mismos mensajes.
 #
@@ -44,9 +44,14 @@ run_check() {
   fi
 }
 
+PROJECT_NAME="{{PROJECT_NAME}}"
+if [[ "$PROJECT_NAME" == "{{"* ]]; then
+  PROJECT_NAME="$(basename "$(pwd)")"
+fi
+
 echo ""
 echo "══════════════════════════════════════════════════"
-echo "  HARNESS INIT — {{PROJECT_NAME}}"
+echo "  HARNESS INIT — $PROJECT_NAME"
 echo "══════════════════════════════════════════════════"
 
 # ──────────────────────────────────────────────────────
@@ -64,11 +69,13 @@ echo "  ▸ [1/3] Estructura del Harness"
 [ -f ".harness/STATE.md" ]      && check ".harness/STATE.md existe"   "ok" \
                                 || check ".harness/STATE.md existe"   "archivo no encontrado"
 
-[ -f "scripts/harness-start.js" ] && check "scripts/harness-start.js existe" "ok" \
-                                || check "scripts/harness-start.js existe" "archivo no encontrado"
+([ -f "scripts/harness-start.cjs" ] || [ -f "scripts/harness-start.js" ]) \
+                                && check "scripts/harness-start (.cjs/.js) existe" "ok" \
+                                || check "scripts/harness-start (.cjs/.js) existe" "archivo no encontrado"
 
-[ -f "scripts/harness-finish.js" ] && check "scripts/harness-finish.js existe" "ok" \
-                                || check "scripts/harness-finish.js existe" "archivo no encontrado"
+([ -f "scripts/harness-finish.cjs" ] || [ -f "scripts/harness-finish.js" ]) \
+                                && check "scripts/harness-finish (.cjs/.js) existe" "ok" \
+                                || check "scripts/harness-finish (.cjs/.js) existe" "archivo no encontrado"
 
 # Máximo de tareas (Solo informativo en Lean)
 if [ -f ".harness/STATE.md" ]; then
@@ -94,30 +101,30 @@ if [ -n "$PROFILE" ]; then
   check "Perfil del proyecto declarado (.harness/PROFILE.md): $PROFILE" "ok"
 else
   check "Perfil del proyecto declarado (.harness/PROFILE.md)" \
-    "falta .harness/PROFILE.md o no declara un perfil válido (DOC|MIXTO|CODE). Ver prompts/01_init.md §3.5.0."
+    "falta .harness/PROFILE.md o no declara un perfil válido (DOC|MIXTO|CODE). Ver la guía de instalación del kit (reinstala el esqueleto)"
 fi
 
 # 2.b — Motor de código (MCP): obligatorio solo si el perfil lo requiere.
-# Motor = campo "Motor de código" de PROFILE.md; sin él, codebase-memory.
-ENGINE="codebase-memory"
+# Motor = campo "Motor de código" de PROFILE.md; sin él, none (el motor es opcional).
+ENGINE="none"
 if [ -f ".harness/PROFILE.md" ]; then
   E=$(grep -iE '^-?[[:space:]]*\*{0,2}Motor de c.{1,2}digo' .harness/PROFILE.md 2>/dev/null \
         | grep -oE 'codebase-memory|codegraph|none' | head -1 || true)
   [ -n "$E" ] && ENGINE="$E"
 fi
 case "$ENGINE" in
-  codegraph) ENGINE_LABEL="CodeGraph"; ENGINE_KEY="codegraph"; ENGINE_HINT="prompts/01_init.md §3.5.2-B" ;;
-  *)         ENGINE_LABEL="codebase-memory-mcp"; ENGINE_KEY="codebase-memory"; ENGINE_HINT="prompts/01_init.md §3.5.2" ;;
+  codegraph) ENGINE_LABEL="CodeGraph"; ENGINE_KEY="codegraph"; ENGINE_HINT="la guía de instalación del kit (reinstala el esqueleto)" ;;
+  *)         ENGINE_LABEL="codebase-memory-mcp"; ENGINE_KEY="codebase-memory"; ENGINE_HINT="la guía de instalación del kit (reinstala el esqueleto)" ;;
 esac
 
 if [ "$ENGINE" = "none" ]; then
-  echo "  ℹ️   Motor de código: ninguno — sin grafo de código por decisión del perfil"
-elif [ "$PROFILE" = "CODE" ]; then
+  echo "  ℹ️   Motor de código: ninguno (opcional) — se busca con Grep/Glob/Read"
+else
   if [ -f ".mcp.json" ] && grep -q "\"$ENGINE_KEY\"" .mcp.json 2>/dev/null; then
-    check "$ENGINE_LABEL declarado en .mcp.json (perfil CODE)" "ok"
+    check "$ENGINE_LABEL declarado en .mcp.json (motor $ENGINE, perfil ${PROFILE:-sin declarar})" "ok"
   else
-    check "$ENGINE_LABEL declarado en .mcp.json (perfil CODE)" \
-      "el perfil CODE requiere $ENGINE_LABEL. Ver $ENGINE_HINT."
+    check "$ENGINE_LABEL declarado en .mcp.json (motor $ENGINE, perfil ${PROFILE:-sin declarar})" \
+      "PROFILE.md declara Motor de código: $ENGINE pero falta $ENGINE_LABEL en .mcp.json. Ver $ENGINE_HINT."
   fi
   if [ "$ENGINE" = "codegraph" ]; then
     if [ -d ".codegraph" ]; then
@@ -126,16 +133,12 @@ elif [ "$PROFILE" = "CODE" ]; then
       echo "  ⚠️   Falta el índice .codegraph/ — créalo una vez con: codegraph init ."
     fi
   fi
-elif [ "$PROFILE" = "MIXTO" ]; then
-  echo "  ℹ️   Perfil MIXTO — $ENGINE_LABEL es opcional (ver .harness/PROFILE.md)"
-elif [ "$PROFILE" = "DOC" ]; then
-  echo "  ℹ️   Perfil DOC — sin motor de código por diseño; el código se lee directamente"
 fi
 
 # ──────────────────────────────────────────────────────
 # BLOQUE 3 — Verificación del Stack (VARIABLE)
 #
-# Este bloque se rellena durante prompts/01_init.md,
+# Este bloque se rellena durante la instalación del kit,
 # cuando la IA detecta el stack del proyecto.
 # Descomenta y adapta la sección que corresponda.
 # ──────────────────────────────────────────────────────
@@ -187,7 +190,7 @@ echo "  ▸ [3/3] Verificación del Stack"
 
 # ── Placeholder (sin stack definido aún) ─────────────
 check "Stack pendiente de configurar" "ok"
-echo "       ℹ️   Ejecutar prompts/01_init.md para completar este bloque"
+echo "       ℹ️   Ejecutar la instalación del kit para completar este bloque"
 
 # ══════════════════════════════════════════════════════
 # RESULTADO FINAL

@@ -1,5 +1,6 @@
 # 🔄 activeContext — Estado de Sesión Activa
-> Fichero VOLÁTIL — actualizado automáticamente por harness-finish.js y harness-start.js
+> Fichero VOLÁTIL — actualizado automáticamente por harness-finish.cjs y harness-start.cjs
+> «En curso»: una línea por workspace abierto; cada script añade o quita solo la suya.
 > Límite recomendado: 50 líneas
 
 ## Sesión actual
@@ -7,6 +8,9 @@
 - **Último cambio:** Proyecto inicializado — {{DATE}}
 - **Próximo paso:** Revisar backlog en .harness/STATE.md y seleccionar primera tarea
 - **Bloqueantes:** Ninguno
+
+## En curso
+- (ninguna)
 
 ## Resumen de última sesión
 - {{DATE}}: Proyecto "{{PROJECT_NAME}}" inicializado con harness-kit

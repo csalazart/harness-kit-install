@@ -1,8 +1,8 @@
 # index-code.ps1 — Reindexado del grafo de CÓDIGO (codebase-memory-mcp | codegraph)
 # Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
 #
-# Solo aplica a perfiles CODE y MIXTO-con-MCP (ver .harness/PROFILE.md).
-# El motor sale del campo "Motor de código" de PROFILE.md (por defecto codebase-memory).
+# Solo aplica cuando .harness/PROFILE.md declara un motor activo (codebase-memory | codegraph).
+# El motor sale del campo "Motor de código" de PROFILE.md (por defecto none).
 # - codebase-memory: modo CLI one-shot — nunca arranca el daemon, apto para scripts y
 #   hooks. Usa flags, nunca JSON crudo (deprecado).
 # - codegraph: `codegraph init .` si no hay índice, `codegraph sync -q .` si ya existe.
@@ -11,10 +11,12 @@
 
 $ErrorActionPreference = "Stop"
 
-$engine = "codebase-memory"
+$engine = "none"
 if (Test-Path ".harness/PROFILE.md") {
-    $line = Select-String -Path ".harness/PROFILE.md" -Pattern "^-?\s*\*{0,2}Motor de c.digo" | Select-Object -First 1
-    if ($line -and $line.Line -match "(codebase-memory|codegraph|none)") { $engine = $Matches[1] }
+    $raw = Get-Content -Path ".harness/PROFILE.md" -Encoding UTF8 -Raw
+    if ($raw -match "(?mi)^-?\s*\*{0,2}Motor de c[oó]digo[\s*:]*`?(codebase-memory|codegraph|none)\b") {
+        $engine = $Matches[1].ToLower()
+    }
 }
 
 if ($engine -eq "none") {
@@ -24,7 +26,7 @@ if ($engine -eq "none") {
 
 if ($engine -eq "codegraph") {
     if (-not (Get-Command codegraph -ErrorAction SilentlyContinue)) {
-        Write-Host "codegraph no está en el PATH. Ver docs/KNOWLEDGE_GRAPHS.md." -ForegroundColor Red
+        Write-Host "codegraph no está en el PATH. Ver la guía del motor en la carpeta externa del kit (docs/busqueda/)." -ForegroundColor Red
         exit 1
     }
     if (-not (Test-Path ".codegraph")) {
@@ -40,7 +42,7 @@ if ($engine -eq "codegraph") {
 }
 
 if (-not (Get-Command codebase-memory-mcp -ErrorAction SilentlyContinue)) {
-    Write-Host "codebase-memory-mcp no está en el PATH. Ver docs/KNOWLEDGE_GRAPHS.md." -ForegroundColor Red
+    Write-Host "codebase-memory-mcp no está en el PATH. Ver la guía del motor en la carpeta externa del kit (docs/busqueda/)." -ForegroundColor Red
     exit 1
 }
 

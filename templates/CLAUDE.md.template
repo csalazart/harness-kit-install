@@ -1,6 +1,5 @@
 # CLAUDE.md — {{PROJECT_NAME}}
-> Instrucciones de alto nivel para Claude Code. Este fichero se carga automáticamente al arrancar en este directorio.
-> Última actualización: {{DATE}}
+> Instrucciones de proyecto para Claude Code. Última actualización: {{DATE}}
 
 ---
 
@@ -8,66 +7,30 @@
 @AGENTS.md
 <!-- harness-kit:agents-import end -->
 
-<!-- harness-kit:startup -->
-## ⚡ ARRANQUE OBLIGATORIO — Leer esto primero
-
-> Ejecutar esta secuencia ANTES de responder al usuario. El modo de operación (PLAN/ACT/TUTOR) y sus reglas están definidos en `AGENTS.md` — ver sección "Modo de operación".
-<!-- harness-kit:startup end -->
-
 ---
 
 ## Descripción del proyecto
 
 {{PROJECT_DESCRIPTION}}
 
----
-
 ## Stack tecnológico
 
 {{TECH_STACK}}
-<!-- Ejemplo:
-- Runtime: Node.js 20 + pnpm
-- Framework: Next.js 14
-- Base de datos: PostgreSQL + Prisma
-- Testing: Jest + Testing Library
-- Deploy: Docker + GitHub Actions
--->
-
----
 
 ## Comandos clave
 
 | Acción | Comando |
 |--------|---------|
-| Verificar entorno | `node init.js` |
-| Dev server | `{{DEV_COMMAND}}` |
-| Build | `{{BUILD_COMMAND}}` |
-| Tests | `{{TEST_COMMAND}}` |
-| Nueva tarea | `node scripts/harness-start.js --task nombre` |
-| Cerrar tarea | `node scripts/harness-finish.js --task nombre` |
-| Cargar contexto | skill `load-memory` → `.harness/skills/load-memory.md` |
-| Actualizar contexto | skill `update-memory` → `.harness/skills/update-memory.md` |
+| Verificar entorno / presupuesto | `node init.cjs` (`node init.cjs --budget` para desglose) |
+| Abrir tarea | `node scripts/harness-start.cjs --task <ID> [--paralelo]` |
+| Cerrar tarea | `node scripts/harness-finish.cjs --task <ID>` |
 
----
-
-## Estructura del proyecto
-
-```
-{{PROJECT_STRUCTURE}}
-```
-
----
+> Comandos de desarrollo, build y tests: ver manifiesto del proyecto (`package.json` / `Makefile`) o `.harness/context/techContext.md`.
 
 ## Restricciones — Lo que NUNCA debes hacer
 
-- Nunca commitear sin que `node init.js` termine con `[HARNESS OK]`
-- Nunca modificar `.harness/STATE.md` si eres un agente especialista
-- Nunca abrir un nuevo workspace sin cerrar el anterior con `harness-finish.js`
 - {{PROJECT_SPECIFIC_RESTRICTIONS}}
-
----
 
 ## Notas del dominio
 
 {{DOMAIN_NOTES}}
-<!-- Contexto específico del negocio, regulaciones, convenciones del equipo, etc. -->

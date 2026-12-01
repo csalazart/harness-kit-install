@@ -1,34 +1,16 @@
 # AGENTS.md — {{PROJECT_NAME}}
-> **Este archivo es el protocolo universal de este proyecto.**
-> Aplica a cualquier IA, herramienta o agente. Léelo completo antes de hacer cualquier otra cosa.
->
-> ⚡ **Versión híbrida optimizada para contexto.** El detalle puramente informativo se ha delegado a `docs/AGENTS_REFERENCE.md`.
-> El protocolo de arranque, flujo de workspaces y reglas operativas críticas SE MANTIENEN aquí para evitar degradación conductual de la IA.
-
----
-
-<!-- harness-kit:start-here -->
-## Para cualquier IA: empieza aquí
-
-> Si eres una IA y acabas de abrir este proyecto, este es tu punto de entrada.
-> El protocolo de handshake, flujo de workspaces y reglas universales son de obligado cumplimiento.
-<!-- harness-kit:start-here end -->
+> Protocolo universal obligatorio para cualquier IA o agente en este proyecto.
+> Núcleo siempre cargado; el detalle de consulta puntual vive en `docs/AGENTS_REFERENCE.md`.
 
 ---
 
 <!-- harness-kit:operating-mode -->
 ## Modo de operación
 
-1. **Modo PLAN** — recopila información y define un plan con el usuario. No se realizan cambios en el código ni en el repositorio.
-2. **Modo ACT** — implementa el plan ya aprobado.
-3. **Modo TUTOR** — se activa cuando el prompt del usuario contiene la palabra `TUTOR:`. Modo puramente educativo: nunca ejecuta ni modifica código. Enseña el código y la modificación propuesta, explicando el proceso al usuario si lo requiere.
-
-- Empezar siempre en modo PLAN. No pasar a modo ACT hasta que el usuario apruebe el plan explícitamente.
-- Imprimir `# Modo: PLAN`, `# Modo: ACT` o `# Modo: TUTOR` al inicio de cada respuesta.
-- Permanecer en modo PLAN salvo que el usuario escriba `ACT`. Volver a modo PLAN cuando el usuario escriba `PLAN`.
-- Activar modo TUTOR cuando el prompt contenga `TUTOR:`. Permanecer en modo TUTOR hasta que el usuario indique explícitamente un cambio de modo (`PLAN` o `ACT`).
-- En modo PLAN: mostrar siempre el plan completo y actualizado en cada respuesta.
-- En modo TUTOR: nunca tocar ficheros ni ejecutar comandos que modifiquen el repositorio — solo explicar el código, la modificación propuesta y el razonamiento detrás, paso a paso si el usuario lo requiere.
+1. **PLAN** (por defecto): analiza y muestra el plan completo y actualizado; **nunca** edites ficheros ni modifiques el repositorio.
+2. **ACT**: implementa solo tras aprobación explícita (`ACT`). Vuelve a `PLAN` si el usuario escribe `PLAN`.
+3. **TUTOR**: se activa con `TUTOR:` hasta que el usuario pida `PLAN` o `ACT`; **nunca** modifiques el repo, explica código y propuesta paso a paso.
+- Imprime siempre `# Modo: PLAN`, `# Modo: ACT` o `# Modo: TUTOR` al inicio de cada respuesta.
 <!-- harness-kit:operating-mode end -->
 
 ---
@@ -36,161 +18,44 @@
 <!-- harness-kit:handshake -->
 ## 1. Arranque obligatorio (Handshake)
 
-> Ejecutar esta secuencia UNA VEZ, al inicio de la sesión — antes de responder al primer mensaje del usuario o de tocar cualquier archivo. NO repetir en turnos posteriores de la misma conversación salvo que el usuario indique explícitamente que ha cambiado el contexto (nueva rama, nuevo workspace, etc.).
+> Ejecutar **una sola vez** al abrir sesión (no repetir salvo cambio de rama o workspace).
 
-**Paso 0 — FAST LOAD (contexto de sesión):**
-Si existen los ficheros de contexto, leerlos EN UNA SOLA TANDA (llamadas en paralelo, no secuenciales) — total ~120 líneas. Prioridad de lectura si hay que resumir por espacio:
-1. `.harness/context/activeContext.md` — ¿dónde estamos? ¿hay tarea en progreso?
-2. `.harness/context/progress.md` — estado por módulos
-3. `.harness/context/plans-index.md` — planes activos (saltar en FAST LOAD EXTREME si no se requieren)
-
-> Mapa de la memoria de sesión: `.harness/context/index.md` indica qué fichero de `.harness/context/` leer y cuándo — es solo un índice de la capa de memoria, NO un sustituto de la búsqueda de código. Para localizar código sin grafo, usa la cascada del Paso 0.5 (Grep/Glob/Explore).
-
-> ⚠️ Los ficheros de `.harness/context/` son VOLÁTILES y pueden quedar desactualizados respecto al código real. Si la respuesta al usuario depende de "¿está esto implementado / funciona esto?", contrastar contra el código (Grep/Read) antes de responder — no citar estos ficheros como fuente única para ese tipo de pregunta.
-
-Mostrar resumen compacto tras leerlos:
-```
-Contexto cargado: [proyecto] | Rama: [rama] | Próximo: [próximo paso] | Bloqueantes: [ninguno/lista]
-```
-
-**Paso 0.5 — Búsqueda: enrutamiento por dominio:**
-
-El código y el conocimiento se buscan con herramientas distintas. Elegir mal
-devuelve respuestas vacías o engañosas. El perfil del proyecto está en
-`.harness/PROFILE.md`; el detalle completo en `docs/KNOWLEDGE_GRAPHS.md`.
-
-| Dominio | Herramienta | Cobertura |
-| --- | --- | --- |
-| **Código** | {{CODE_ENGINE_LABEL}} | fuentes del proyecto |
-| **Conocimiento** | `.harness/context/index.md` + cerebro OKF (si existe `.harness/llm-wiki/`) + Grep/Read | `.harness/` `docs/` `plan/` |
-
+- **Paso 0 — FAST LOAD:** lee `.harness/context/activeContext.md` si existe. **Volatilidad:** `.harness/context/` puede desfasarse; antes de afirmar si algo está implementado o funciona, contrástalo en código (`Grep`/`Read`). Muestra:
+  `Contexto cargado: [proyecto] | Rama: [rama] | Próximo: [próximo paso] | Bloqueantes: [ninguno/lista]`
+- **Búsqueda (`{{CODE_ENGINE_LABEL}}`):**
 {{include:code-graph/{{CODE_ENGINE}}/routing.md}}
-
-*   **Cuándo SÍ usar `Grep`/`Glob`/`Read` sin pasar por el motor de código:**
-    texto plano, configuración, ficheros que no son código, y **siempre `Read`
-    un fichero antes de editarlo**. El motor localiza; no sustituye a leer lo
-    que vas a tocar.
-
-*   **Preguntas de CONOCIMIENTO** («¿por qué se decidió X?», «¿en qué estado
-    está el proyecto?», «¿qué exige la regla de Y?», «¿qué plan hay para Z?»):
-    1. `.harness/context/index.md` y `plans-index.md` para saber qué fichero leer.
-    2. Si existe `.harness/llm-wiki/`, el cerebro OKF: empezar por
-       `.harness/llm-wiki/index.md` y seguir solo los enlaces relevantes
-       (skill `okf-query` si está instalada).
-    3. Grep/Read sobre `docs/`, `plan/` y `.harness/` para lo que no esté ahí.
-
-*   **Preguntas MIXTAS** («¿está implementado este plan?», «¿la doc describe
-    el código real?», «¿se cumple esta regla?»): usar la skill `doc-code-audit`
-    — extrae la afirmación de la documentación y la verifica con
-    el motor de código. Citar ambas fuentes: `doc:línea` y símbolo real del código.
-
-**Mantenimiento de los índices:**
 {{include:code-graph/{{CODE_ENGINE}}/maintenance.md}}
-*   La documentación no tiene índice que mantener. El conocimiento de dominio
-    que merezca conservarse se integra en el cerebro OKF (skill `okf-ingest`)
-    si está instalado.
-
-**Paso 1 — Verificar el entorno (Solo si vas a desarrollar o modificar código):**
-> ℹ️ **Si la sesión es de solo-lectura, Q&A, consultas conceptuales o gestión del backlog (STATE.md), SALTA este paso.**
-```bash
-node init.js
-```
-- Ejecutar una sola vez al inicio de la sesión (no antes de cada edición individual). Si vas a modificar código y termina con `[HARNESS FAIL]` → **STOP. Resolver los errores antes de continuar**. Volver a ejecutar solo si se instalaron/cambiaron dependencias durante la sesión.
-
-**Paso 2 — Leer el estado del proyecto (solo si vas a planificar/asignar tareas, o si el Paso 0 no fue suficiente para entender el backlog):**
-1. `.harness/STATE.md` — backlog de tareas, decisiones tomadas y bloqueos activos
-
-**Paso 3 — Revisar workspaces activos:**
-2. `.harness/workspaces/` — ¿hay alguna tarea en curso con workspace abierto?
-   - Si hay un workspace → leer su `orden.md` para entender qué estaba en progreso
-
-**Paso 4 — Identificar el rol y leer las reglas:**
-3. `.harness/rules/orchestrator.md` — si actúas como orquestador
-4. `.harness/rules/{{AREA}}.md` — si actúas como especialista (tu área específica)
-
-**Paso 5 — Confirmar antes de actuar:**
-> Presenta al director un resumen de lo que entendiste y pregunta en qué trabajar hoy.
+  * Usa `Grep`/`Glob`/`Read` para config o texto plano y **ejecuta siempre `Read` antes de editar un fichero** (`docs/AGENTS_REFERENCE.md` §7 para conocimiento o consultas mixtas).
+- **Paso 1 — Salud (solo si modificas código):** ejecuta `node init.cjs` una vez al inicio (sáltalo en solo lectura o `STATE.md`). Si da `[HARNESS FAIL]`, **STOP**.
 <!-- harness-kit:handshake end -->
 
 ---
 
-<!-- harness-kit:repo-map -->
-## 2. Mapa del repositorio (Resumen)
-
-| Archivo / Carpeta | Propósito | Quién lo actualiza |
-|-------------------|-----------|-------------------|
-| `AGENTS.md` | Este archivo — protocolo universal e híbrido | Orquestador |
-| `docs/AGENTS_REFERENCE.md` | Protocolo extendido e informativo bajo demanda | Orquestador |
-| `init.js` | Verificación de salud del entorno | Orquestador |
-| `.harness/STATE.md` | Fuente de verdad — backlog, decisiones y bloqueos | Orquestador al cerrar tareas |
-| `.harness/context/` | Memoria del proyecto: activeContext, progress, briefs | `harness-finish.js` / Orquestador |
-| `.harness/skills/` | Habilidades disponibles (load-memory, update-memory) | Kit (no modificar) |
-| `.harness/rules/` | Reglas y contexto por área/agente | Orquestador al inicializar |
-| `.harness/workspaces/` | Oficina temporal de tareas activas (orden.md, session.md) | `harness-start.js` / Especialistas |
-| `.harness/logs/` | Histórico de tareas completadas y SUMMARY.md | `harness-finish.js` automáticamente |
-<!-- harness-kit:repo-map end -->
-
----
-
 <!-- harness-kit:roles -->
-## 3. Roles y reglas universales (no negociables)
+## 2. Roles y reglas no negociables
 
-*   **Leader / Orquestador**: Lee STATE.md, gestiona workspaces, coordina. NUNCA escribe código.
-*   **Especialista**: Resuelve una única tarea en su workspace (`orden.md`/`session.md`). Escribe código + tests.
-*   **`node init.js` primero (para desarrollo)**: Si falla y vas a desarrollar o modificar código, se detiene el trabajo; no se programa en un entorno roto.
-*   **Una tarea por workspace**: No abrir nuevos workspaces sin cerrar el anterior.
-*   **Escribir en disco, no en chat**: Decisiones, reportes y hallazgos van en `session.md` de la tarea.
-*   **Verificación real obligatoria**: Ejecutar tests y comandos reales, no asumir que funciona.
-*   **Commits antes de cerrar**: Toda sesión termina con commit semántico y `node init.js` en verde.
-*   **Jerarquía de búsqueda**: **{{CODE_ENGINE_LABEL}}** (código) /
-    **`context/` + cerebro OKF** (conocimiento) → Glob (nombres de fichero) → Grep
-    (símbolos/contenido) → subagente Explore (solo si se prevén 3+ rondas).
-    Las dos primeras son alternativas por dominio, no pasos consecutivos.
-    No saltar al subagente si una búsqueda dirigida basta.
+* **Orquestador:** lee `.harness/STATE.md`, gestiona workspaces y coordina; **nunca** escribe código de producción.
+* **Especialista:** resuelve una tarea en su workspace (`orden.md` / `session.md`), escribe código + tests y **nunca** edita `STATE.md` ni cierra el workspace.
+* **Entorno sano al arrancar:** prohibido empezar a programar si `node init.cjs` no da `[HARNESS OK]` al abrir sesión.
+* **Un workspace a la vez:** salvo `--paralelo` (máx. 3) declarando ficheros/áreas en `orden.md`.
+* **Propuestas con tareas:** planes en `.harness/plans/plan-<slug>.md` y líneas en `STATE.md`; solo `harness-start.cjs` crea carpetas de workspace.
+* **Disco y verificación real:** hallazgos y reporte en `session.md`; tests reales obligatorios y commit semántico antes de cerrar.
+* **Jerarquía de búsqueda:** **{{CODE_ENGINE_LABEL}}** (código) / **`.harness/context/` + `.harness/llm-wiki/`** (conocimiento) → `Glob` → `Grep` → subagente `Explore` (solo si prevés ≥ 3 rondas).
 <!-- harness-kit:roles end -->
 
 ---
 
-<!-- harness-kit:workflow -->
-## 4. Flujo de trabajo por tarea (Workspace Protocol)
-
-### Paso A — El Orquestador crea el workspace
-```bash
-node scripts/harness-start.js --task nombre_tarea
-```
-Crea automáticamente `.harness/workspaces/nombre_tarea/` con `orden.md` (objetivos del orquestador) y `session.md` (diario del especialista).
-
-### Paso B — El Orquestador escribe los objetivos
-Antes de lanzar al especialista, escribe en `orden.md` el objetivo concreto, los criterios de aceptación verificables (`- [ ]`) y archivos clave. Si la tarea es de complejidad Media o superior, rellena también "Fuera de alcance" — evita reabrir el debate de scope a mitad de sesión.
-
-### Paso C — El Especialista ejecuta la tarea
-El especialista lee `orden.md`, programa la lógica, añade pruebas, documenta cada paso en `session.md` y al terminar completa la sección "Reporte Final" de `session.md`.
-
-### Paso D — El Orquestador cierra la tarea
-```bash
-node scripts/harness-finish.js --task nombre_tarea
-```
-Archiva la sesión en `.harness/logs/`, actualiza el histórico `SUMMARY.md`, marca la tarea como resuelta en `STATE.md` y limpia la carpeta temporal.
-<!-- harness-kit:workflow end -->
-
----
-
-<!-- harness-kit:handoff -->
-## 5. Cierre de sesión (Hand-off)
-
-Antes de terminar cualquier sesión de trabajo:
-1.  **Especialista**: Rellenar el "Reporte Final" de `session.md`, verificar salud con `node init.js`, realizar commit semántico y notificar al orquestador.
-2.  **Orquestador**: Archivar la tarea con `harness-finish.js`, actualizar decisiones pendientes en `STATE.md`, verificar salud y hacer commit descriptivo.
-<!-- harness-kit:handoff end -->
-
----
-
 <!-- harness-kit:reference -->
-## 📖 Más información detallada (Bajo Demanda)
+## 3. Cuándo leer o ejecutar qué
 
-Para los siguientes temas puramente informativos o de referencia, **abre y lee `docs/AGENTS_REFERENCE.md`**:
-1. **Detalles extendidos de Roles, Herramientas y Excepciones**
-2. **Escala de esfuerzo y decisión de sub-agentes**
-3. **Detalle completo de proactividad de los Skills**
-4. **Protocolo para Escalado de decisiones bloqueantes**
+| Cuando… | Acción / fichero a leer |
+|---|---|
+| Vas a modificar código | Ejecuta `node init.cjs` una vez al inicio (si devuelve `[HARNESS FAIL]`, detente) |
+| Actúas como orquestador o especialista | Lee `.harness/rules/orchestrator.md` o `.harness/rules/<área>.md` |
+| Planificas trabajo nuevo o revisas backlog | Lee `.harness/STATE.md` y `.harness/context/plans-index.md`; crea propuestas desde `.harness/plans/_plantilla.md` (`docs/AGENTS_REFERENCE.md` §3) |
+| Abres o retomas una tarea | Orquestador: ejecuta `node scripts/harness-start.cjs --task <ID> [--paralelo]` y rellena `.harness/workspaces/<ID>/orden.md`. Especialista: lee `orden.md` y `session.md` del workspace activo |
+| Cierras una tarea o una propuesta | Especialista: sigue el bloque de cierre en `session.md`. Orquestador: ejecuta `node scripts/harness-finish.cjs --task <ID>`; si completó la propuesta, sigue «Cierre manual de una propuesta» en `docs/AGENTS_REFERENCE.md` §3 |
+| Cierras sesión sin `finish` o necesitas usar skills | Lee `docs/AGENTS_REFERENCE.md` §4–§5 (y `.harness/skills/update-memory/SKILL.md`) |
+| Consultas estado por módulos o decisiones de dominio | Lee `.harness/context/index.md` (`progress.md`, `systemPatterns.md`) y `.harness/llm-wiki/index.md` si existe |
+| Dudas sobre roles, escala de esfuerzo, escalado o mapa del repo | Lee `docs/AGENTS_REFERENCE.md` §1, §2, §6 y §7 |
 <!-- harness-kit:reference end -->

@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+/**
+ * harness-guard-env.cjs — Barrera común (PreToolUse / BeforeTool) contra la lectura o edición
+ * accidental de ficheros de entorno con credenciales. Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
+ *
+ * La invocan los hooks de Claude Code, Gemini CLI y Qwen Code (y el plugin de OpenCode) con el
+ * JSON de la herramienta por stdin. Sale con código 2 (bloquea y devuelve el motivo por stderr)
+ * si una ruta o un token de comando parece un fichero de credenciales; en cualquier otro caso
+ * (incluido un error propio) sale con 0 para no estorbar.
+ *
+ * Bloquea: .env, .env.<lo-que-sea> (.env.local, .env.qa, .env.prod…) y *.env (prod.env, .prod.env).
+ * Permite: plantillas (.env.example, .env.sample, .env.template, .env.dist, .env.defaults).
+ *
+ * Es una BARRERA contra accidentes, no una frontera de seguridad: se puede saltar con Bash
+ * ofuscado (variables, globs) y falla en abierto. Solo mira claves que contienen rutas o comandos
+ * (path, file, dir, command, cmd, pattern, glob), nunca el contenido que se escribe.
+ */
+
+const SECRETO = /^(\.env(\.[^\s]+)*|[^\s]*\.env)$/;
+const PLANTILLA = /\.(example|sample|template|dist|defaults?)$/i;
+const CLAVE_ESCANEABLE = /(path|file|dir|command|cmd|pattern|glob)/i;
+
+function esSecreto(texto) {
+  const base = String(texto).split(/[\\/]/).pop();
+  return SECRETO.test(base) && !PLANTILLA.test(base);
+}
+
+function candidatos(valor, clave, salida) {
+  if (typeof valor === 'string') {
+    if (CLAVE_ESCANEABLE.test(clave)) {
+      salida.push(valor);
+      valor.split(/[\s"'`=;|&<>(){}]+/).forEach(t => t && salida.push(t));
+    }
+  } else if (Array.isArray(valor)) {
+    valor.forEach(v => candidatos(v, clave, salida));
+  } else if (valor && typeof valor === 'object') {
+    Object.entries(valor).forEach(([k, v]) => candidatos(v, k, salida));
+  }
+  return salida;
+}
+
+let entrada = '';
+process.stdin.on('data', c => { entrada += c; });
+process.stdin.on('end', () => {
+  try {
+    const datos = JSON.parse(entrada || '{}');
+    const herramienta = datos.tool_input || datos.args || datos.input || {};
+    const hit = candidatos(herramienta, '', []).find(esSecreto);
+    if (hit) {
+      console.error('⛔ harness: «' + hit + '» puede contener credenciales. Pide al usuario el dato que necesites o usa el fichero .env.example.');
+      process.exit(2);
+    }
+  } catch (e) {
+    // Barrera, no frontera: ante un fallo propio no se bloquea.
+  }
+});

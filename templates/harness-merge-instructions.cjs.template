@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * harness-merge-instructions.js — Fusiona las secciones del harness-kit en AGENTS.md,
+ * harness-merge-instructions.cjs — Fusiona las secciones del harness-kit en AGENTS.md,
  * CLAUDE.md, GEMINI.md y los ficheros de instrucciones de otros agentes, sin pisar nada ajeno.
  * Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
  *
  * USO:
- *   node scripts/harness-merge-instructions.js --sync                  # AGENTS.md + ficheros de los agentes detectados
- *   node scripts/harness-merge-instructions.js --sync --agents=claude-code,qwen-code
- *   node scripts/harness-merge-instructions.js --template AGENTS.md.template --target AGENTS.md
+ *   node scripts/harness-merge-instructions.cjs --sync                  # AGENTS.md + ficheros de los agentes detectados
+ *   node scripts/harness-merge-instructions.cjs --sync --agents=claude-code,qwen-code
+ *   node scripts/harness-merge-instructions.cjs --template AGENTS.md.template --target AGENTS.md
  *   Opciones: --dry-run  --adopt  --force  --var CLAVE=VALOR  --root DIR  --templates DIR
  *
  * MOTOR DE CODIGO. Las partes de AGENTS.md que dependen del grafo de codigo se componen
@@ -31,6 +31,9 @@
  *                                         .harness/instructions.lock.json). Si fue editado:
  *                                         se respeta y se avisa; --force lo sobrescribe.
  *   - Existe y el bloque NO esta        → se anade al final del fichero.
+ *   - Existe un bloque con marca que ya → si coincide con instructions.lock.json (nadie lo edito)
+ *     no figura en la plantilla           o se pasa --force, se retira y limpia su clave del lock;
+ *                                         si fue editado a mano, se conserva y avisa.
  *   - Existe la seccion sin marcas (instalacion anterior al kit con marcas): se avisa y no se
  *     duplica; --adopt la envuelve en marcas (con copia de seguridad).
  *   - Marcas descuadradas / anidadas / repetidas, o el destino es un symlink → no se escribe.
@@ -85,6 +88,7 @@ function findTemplatesDir() {
     fs.existsSync(path.join(SCRIPT_DIR, 'AGENTS.md.template')) ? SCRIPT_DIR : null,
     path.join(ROOT, 'harness-kit', 'templates'),
     path.join(ROOT, 'harness-kit-install', 'templates'),
+    path.join(ROOT, '.harness', 'kit-templates'),
   ].filter(Boolean).map(p => path.resolve(p));
   return candidates.find(d => fs.existsSync(path.join(d, 'AGENTS.md.template'))) || null;
 }
@@ -133,8 +137,6 @@ const joinLines = ls => ls.join('\n');
 // Variables de plantilla
 // ─────────────────────────────────────────────────────────────
 
-// Motor del grafo de codigo (codebase-memory | codegraph | none). Orden: --var CODE_ENGINE,
-// campo "Motor de codigo" de .harness/PROFILE.md, default de code-graph/engines.json.
 function loadEngines() {
   try { return JSON.parse(fs.readFileSync(path.join(TEMPLATES, 'code-graph', 'engines.json'), 'utf8')); } catch { return null; }
 }
@@ -162,8 +164,6 @@ function defaultVars() {
 function resolveText(text, vars) {
   return text.replace(/\{\{([A-Z0-9_]+)\}\}/g, (m, k) => (k in vars ? vars[k] : m));
 }
-// Una linea `{{include:ruta/relativa.md}}` se sustituye por el contenido del fichero
-// (ruta relativa a la carpeta de plantillas; no puede salir de ella).
 function expandIncludes(text) {
   const out = [];
   for (const line of text.split(/\r?\n/)) {
@@ -196,14 +196,12 @@ function saveLock() {
 // Seccion existente sin marcas
 // ─────────────────────────────────────────────────────────────
 
-/** Indices cubiertos por bloques gestionados. */
 function coveredSet(lines, blocks) {
   const s = new Set();
   for (const b of blocks) for (let i = b.open; i <= b.close; i++) s.add(i);
   return s;
 }
 
-/** Busca la seccion del bloque escrita a mano / por una version anterior. @returns {{start,end}|'differs'|null} */
 function findLegacy(lines, blocks, blockLines) {
   const nonEmpty = blockLines.filter(l => l.trim() !== '');
   if (!nonEmpty.length) return null;
@@ -244,12 +242,21 @@ let errors = 0;
 
 function backup(target) {
   const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 17);
-  const hasHarness = fs.existsSync(path.join(ROOT, '.harness'));
   const name = `${rel(target).replace(/\//g, '_')}.${stamp}.bak`;
-  const dest = hasHarness ? path.join(ROOT, '.harness', 'backups', name) : `${target}.harness-bak`;
+  const dest = path.join(ROOT, '.harness', 'backups', name);
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(target, dest);
   return rel(dest);
+}
+
+function cleanOrphanSeparators(ls) {
+  let s = ls.join('\n');
+  const re = /(^|\n)[ \t]*---[ \t]*(?:\n[ \t]*)+\n[ \t]*---[ \t]*(?=\n|$)/g;
+  while (re.test(s)) {
+    s = s.replace(re, '$1---');
+  }
+  s = s.replace(/\n{3,}/g, '\n\n');
+  return s.split('\n');
 }
 
 function mergeFile(templateName, targetRel, extraVars) {
@@ -325,7 +332,7 @@ function mergeFile(templateName, targetRel, extraVars) {
           actions.push(`${tb.id}: adoptado (seccion existente envuelta en marcas)`);
           changed = true;
         } else {
-          actions.push(`${tb.id}: seccion existente SIN marcas — no se duplica (usa --adopt)`);
+          actions.push(`${tb.id}: seccion existente SIN marcas — no se duplica (usa --adopt; revisa antes si tiene ediciones propias)`);
         }
       } else {
         while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
@@ -337,6 +344,34 @@ function mergeFile(templateName, targetRel, extraVars) {
     }
     parsed = parseBlocks(lines);
     if (parsed.error) { errors++; return report('error', `tras fusionar: ${parsed.error}`); }
+  }
+
+  // ── Poda segura de bloques obsoletos (ausentes en la plantilla actual) ──
+  const tplIds = new Set(tpl.blocks.map(b => b.id));
+  const orphanIds = parsed.blocks.filter(b => !tplIds.has(b.id)).map(b => b.id);
+  let pruned = false;
+  for (const orphanId of orphanIds) {
+    const cur = parsed.blocks.find(b => b.id === orphanId);
+    if (!cur) continue;
+    const curLines = contentOf(lines, cur);
+    const curHash = sha(joinLines(curLines));
+    const key = lockKey(targetRel, cur.id);
+    if ((Object.prototype.hasOwnProperty.call(LOCK, key) && LOCK[key] === curHash) || FORCE) {
+      lines.splice(cur.open, cur.close - cur.open + 1);
+      delete LOCK[key];
+      actions.push(`${cur.id}: RETIRADO`);
+      changed = true;
+      pruned = true;
+      parsed = parseBlocks(lines);
+      if (parsed.error) { errors++; return report('error', `tras retirar ${cur.id}: ${parsed.error}`); }
+    } else {
+      actions.push(`${cur.id}: OBSOLETO EDITADO A MANO — conservado (usa --force para retirar)`);
+    }
+  }
+  if (pruned) {
+    lines = cleanOrphanSeparators(lines);
+    parsed = parseBlocks(lines);
+    if (parsed.error) { errors++; return report('error', `tras limpiar separadores: ${parsed.error}`); }
   }
 
   let bak = '';
@@ -383,7 +418,7 @@ if (flag('sync')) {
     vars: { AGENT_FILE: path.basename(option('target')), AGENT_NAME: path.basename(option('target'), path.extname(option('target'))) },
   });
 } else {
-  console.error('  Uso: harness-merge-instructions.js --sync | --template FILE --target FILE  [--dry-run] [--adopt] [--force]');
+  console.error('  Uso: harness-merge-instructions.cjs --sync | --template FILE --target FILE  [--dry-run] [--adopt] [--force]');
   process.exit(1);
 }
 
@@ -398,6 +433,19 @@ saveLock();
 
 const icon = { created: '🆕', merged: '✅', unchanged: '✅', error: '❌' };
 for (const l of log) console.log(`  ${icon[l.status] || '•'}  ${l.file.padEnd(28)} ${l.status}${l.msg ? ' — ' + l.msg : ''}`);
+
+if (flag('sync') && !DRY && errors === 0) {
+  const libPath = [path.join(SCRIPT_DIR, 'harness-lib.cjs'), path.join(ROOT, 'scripts', 'harness-lib.cjs')].find(fs.existsSync);
+  if (libPath) {
+    try {
+      const lib = require(libPath);
+      if (lib && typeof lib.medirPresupuestoContexto === 'function') {
+        console.log('');
+        lib.medirPresupuestoContexto(ROOT, { detalle: true });
+      }
+    } catch { /* opcional */ }
+  }
+}
 
 console.log('\n══════════════════════════════════════════════════');
 console.log(errors === 0 ? '  ✅  [INSTRUCCIONES OK]' : `  ❌  [INSTRUCCIONES CON ERRORES] — ${errors}`);
