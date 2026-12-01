@@ -1,6 +1,7 @@
 # Prompt 06 — Migración al Harness Lean (estructura nueva)
 > Copia y pega este prompt en un proyecto que usaba la estructura anterior del Harness.
 > La IA escaneará los ficheros viejos, construirá un plan de migración y lo ejecutará tras tu confirmación.
+> `{KIT}` es la carpeta del kit en esta máquina (el directorio padre de `prompts/`), fuera del proyecto: lee de ella y escribe solo en el proyecto. Ver `01_init.md`.
 
 ---
 
@@ -31,7 +32,7 @@ Antes de tocar nada, interioriza este mapa. Define exactamente qué leer y dónd
 
 | Fichero origen (viejo)              | Sección / campo                        | Destino (nuevo)                        | Transformación                                                              |
 |-------------------------------------|----------------------------------------|----------------------------------------|-----------------------------------------------------------------------------|
-| `.harness/current.md`               | Tarea activa (objetivo)                | `.harness/workspaces/{nombre}/orden.md`| Crear workspace con `node scripts/harness-start.js --task {nombre}`; pegar objetivo y criterios en orden.md |
+| `.harness/current.md`               | Tarea activa (objetivo)                | `.harness/workspaces/{nombre}/orden.md`| Crear workspace con `node scripts/harness-start.cjs --task {nombre}`; pegar objetivo y criterios en orden.md |
 | `.harness/current.md`               | Notas de trabajo / progreso            | `.harness/workspaces/{nombre}/session.md` | Pegar en sección "Diario de Ejecución"                                   |
 | `.harness/scratchpad.md`            | Notas relacionadas con tarea activa    | `session.md` del workspace activo      | Solo lo relevante para la tarea en curso                                    |
 | `.harness/scratchpad.md`            | Decisiones o hallazgos vigentes        | `.harness/STATE.md` → Decisiones       | Las que siguen siendo relevantes hoy                                        |
@@ -49,19 +50,19 @@ Antes de tocar nada, interioriza este mapa. Define exactamente qué leer y dónd
 
 | Fichero origen (viejo)              | Destino (nuevo)                        | Transformación                                                              |
 |-------------------------------------|----------------------------------------|-----------------------------------------------------------------------------|
-| `.harness/rules/leader.md`          | `.harness/rules/orchestrator.md`       | Renombrar; adaptar secciones al template `AGENT_00_ORCHESTRATOR.template.md`; añadir sección "Cómo lanzar un sub-agente" con harness-start.js |
+| `.harness/rules/leader.md`          | `.harness/rules/orchestrator.md`       | Renombrar; adaptar secciones al template `AGENT_00_ORCHESTRATOR.template.md`; añadir sección "Cómo lanzar un sub-agente" con harness-start.cjs |
 | `.harness/rules/implementer.md`     | `.harness/rules/{modulo}.md`           | Si hay reglas genéricas → crear un `specialist.md`; si hay reglas por área → dividir en un fichero por área |
-| `.harness/rules/reviewer.md`        | `.harness/rules/git-reviewer.md`       | Renombrar; si el contenido es pobre, reemplazar por `harness-kit-install/rules-library/agent-git-reviewer.md` |
-| Reglas técnicas de stack (si existen)| `.harness/rules/{stack}.md`           | Mantener; si no existen, copiar las relevantes de `harness-kit-install/rules-library/` |
+| `.harness/rules/reviewer.md`        | `.harness/rules/git-reviewer.md`       | Renombrar; si el contenido es pobre, reemplazar por `{KIT}/rules-library/agent-git-reviewer.md` |
+| Reglas técnicas de stack (si existen)| `.harness/rules/{stack}.md`           | Mantener; si no existen, copiar las relevantes de `{KIT}/rules-library/` |
 
 ### GRUPO 5 — Infraestructura y documentación
 
 | Fichero origen (viejo)              | Destino (nuevo)                        | Transformación                                                              |
 |-------------------------------------|----------------------------------------|-----------------------------------------------------------------------------|
-| `init.sh`                           | `init.js`                              | Reemplazar con `harness-kit-install/templates/init.js.template` adaptado al stack detectado |
-| `CLAUDE.md` (incompleto/antiguo)    | `CLAUDE.md`                            | Actualizar con `harness-kit-install/templates/CLAUDE.md.template`; preservar Descripción, Stack y Notas del dominio existentes |
-| `AGENTS.md` (antiguo)               | `AGENTS.md`                            | Reemplazar con `harness-kit-install/templates/AGENTS.md.template` adaptado; el contenido relevante ya habrá migrado a las rules/ |
-| `README.md` / `docs/`              | `CLAUDE.md` → sección Notas del dominio | Extraer: decisiones de arquitectura vigentes, convenciones del equipo, restricciones de negocio |
+| `init.sh`                           | `init.cjs`                             | Reemplazar con `{KIT}/templates/init.cjs.template` adaptado al stack detectado |
+| `CLAUDE.md` (incompleto/antiguo)    | `CLAUDE.md`                            | Actualizar con `{KIT}/templates/CLAUDE.md.template`; preservar Descripción, Stack, Restricciones propias y Notas del dominio concisas (sin árbol de directorios) |
+| `AGENTS.md` (antiguo)               | `AGENTS.md`                            | Reemplazar con `{KIT}/templates/AGENTS.md.template` adaptado; el contenido relevante ya habrá migrado a las rules/ |
+| `README.md` / `docs/`              | `.harness/context/systemPatterns.md` + `CLAUDE.md` (`Notas del dominio`) | Llevar decisiones de arquitectura vigentes a `.harness/context/systemPatterns.md`; dejar en `CLAUDE.md` solo convenciones breves y restricciones de negocio |
 
 ---
 
@@ -131,8 +132,8 @@ Reglas durante la ejecución:
 - **Nunca descartar** sin confirmar primero con el usuario si hay duda
 - **STATE.md**: primero escribe las tareas completadas al final con `[x]`, luego las pendientes con `[ ]`
 - **SUMMARY.md**: entradas más recientes primero; si no hay fecha exacta, usa "YYYY-MM (aprox)"
-- **orchestrator.md**: usar `harness-kit-install/templates/agents/AGENT_00_ORCHESTRATOR.template.md` como base; no perder reglas específicas del proyecto del leader.md viejo
-- **Al crear workspaces**: ejecutar `node scripts/harness-start.js --task {nombre}` en vez de crear carpetas a mano
+- **orchestrator.md**: usar `{KIT}/templates/agents/AGENT_00_ORCHESTRATOR.template.md` como base; no perder reglas específicas del proyecto del leader.md viejo
+- **Al crear workspaces**: ejecutar `node scripts/harness-start.cjs --task {nombre}` en vez de crear carpetas a mano
 
 Tras cada fichero creado, confirma en el chat: `✅ {fichero} — {1 línea de qué contiene}`
 
@@ -140,7 +141,7 @@ Tras cada fichero creado, confirma en el chat: `✅ {fichero} — {1 línea de q
 
 ## FASE D — Verificación y cierre
 
-1. Ejecuta `node init.js` — debe terminar con `[HARNESS OK]`
+1. Ejecuta `node init.cjs` — debe terminar con `[HARNESS OK]`
 2. Muestra el árbol final de `.harness/` y ficheros raíz
 3. Verifica que STATE.md tiene al menos una tarea pendiente con `[ ]`
 4. Elimina los ficheros viejos del plan (solo tras confirmación tuya)
@@ -154,7 +155,7 @@ Tras cada fichero creado, confirma en el chat: `✅ {fichero} — {1 línea de q
 
    Antes de proponer nada, **verifica que el volcado está completo**:
 
-   - `node init.js` termina en `[HARNESS OK]` (paso 1)
+   - `node init.cjs` termina en `[HARNESS OK]` (paso 1)
    - `.harness/STATE.md` contiene las tareas de `backup/02_TAREAS_PENDIENTES.md`
      y `backup/03_TAREAS_COMPLETADAS.md`
    - `.harness/context/` refleja lo que había en `backup/01_ESTADO_PROYECTO.md`
@@ -188,3 +189,5 @@ Tras cada fichero creado, confirma en el chat: `✅ {fichero} — {1 línea de q
 
 ¿Entendido? Empieza con la Fase A.
 ```
+
+> Para ajustar un esqueleto ya instalado al modelo de propuestas (scripts, `init`, workspaces), usa el modo actualización de `{KIT}/prompts/01_init.md`.
