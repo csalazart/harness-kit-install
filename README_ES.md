@@ -1,6 +1,6 @@
 # Harness Engineering Kit
 > Kit reutilizable para aplicar la metodología de Arnés de Ingeniería a cualquier proyecto de software.
-> Versión: 1.5.0 | Actualizado: 2026-11-13 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.6.0 | Actualizado: 2026-12-01 | [Historial de cambios](CHANGELOG_ES.md)
 
 > **Etiquetas de versión:** las etiquetas cortas que se usan en todo el kit (`v2`, `v3`,
 > `v4`, p. ej. en `prompts/07_upgrade_v3_to_v4.md`) son la misma numeración que la
@@ -19,13 +19,14 @@ Usa una **arquitectura Lean basada en Workspaces**: cada tarea recibe un workspa
 
 El **código fuente** lo sirve un **motor de código** (AST + resolución semántica de
 llamadas, se reindexa gratis), o ninguno, según un **perfil** de proyecto calculado por
-el tamaño del código: **DOC** (0–20 ficheros) no instala motor y el código se lee
-directamente; **MIXTO** (21–100) deja el motor como opcional; **CODE** (>100) lo hace obligatorio.
+el tamaño del código: **DOC** (0–20 ficheros), **MIXTO** (21–100) o **CODE** (>100). En todos
+los perfiles el motor es **opcional**: `grep`/`Glob`/`Read` son la base y el harness funciona igual
+sin él; un proyecto grande simplemente se beneficia más de uno.
 
 La **capa de conocimiento** (`.harness/`, `docs/`, `plan/`) no tiene índice: se consulta
 con `.harness/context/index.md`, el cerebro OKF si está instalado (ver harness-okf más
-abajo) y Grep/Read. Ver `docs/KNOWLEDGE_GRAPHS.md` en un proyecto ya instalado para el
-detalle del enrutamiento.
+abajo) y Grep/Read. Las herramientas de búsqueda opcionales (`codegraph`, `codebase-memory`,
+`qmd`) tienen una guía cada una y un índice en este kit: [`docs/busqueda/INDEX.md`](docs/busqueda/INDEX.md).
 
 El **motor de código** es seleccionable: `codebase-memory-mcp`, `codegraph` (alternativa) o
 `auto`, donde la IA elige el que mejor encaje con el proyecto. Solo corre uno a la vez; la elección
@@ -76,20 +77,21 @@ harness-kit-install/
 │   └── project_discovery.md               ← Preguntas que la IA hace si falta contexto
 │
 ├── templates/                             ← Plantillas para los ficheros de control
-│   ├── CLAUDE.md.template                 ← Fichero maestro del proyecto (Claude Code)
-│   ├── AGENTS.md.template                 ← Protocolo universal (todos los modelos)
-│   ├── GEMINI.md.template                 ← Añadido específico para Gemini
+│   ├── CLAUDE.md.template                 ← Fichero conciso de proyecto para Claude Code (importa @AGENTS.md)
+│   ├── AGENTS.md.template                 ← Núcleo mínimo universal + tabla de disparadores
+│   ├── GEMINI.md.template                 ← Añadido específico para Gemini (importa @AGENTS.md)
 │   ├── STATE.md.template                  ← Backlog + decisiones (fuente de verdad)
 │   ├── orden.md.template                  ← Briefing del workspace de tarea
 │   ├── SESSION.md.template                ← Área de trabajo del workspace de tarea
 │   ├── PROFILE.md.template                ← Perfil del proyecto: DOC/MIXTO/CODE (v4)
 │   ├── .mcp.json.template                 ← Declaración del servidor codebase-memory-mcp (v4)
-│   ├── init.js.template                   ← Verificación del entorno (node init.js)
-│   ├── init.sh.template                   ← Alternativa Bash pura de init.js
-│   ├── harness-start.js.template          ← Crea un workspace de tarea
-│   ├── harness-finish.js.template         ← Archiva y cierra un workspace
-│   ├── harness-link-skills.js.template    ← Enlaza .harness/skills/ en cada agente detectado (.claude, .gemini, .opencode, .cursor, .qwen, .kilocode, .kimi-code, .agents)
-│   ├── harness-merge-instructions.js.template ← Fusiona las secciones del kit en AGENTS.md / CLAUDE.md / GEMINI.md / … con marcas <!-- harness-kit:ID -->, sin pisar lo del proyecto
+│   ├── init.cjs.template                  ← Verificación de salud y presupuesto de contexto (node init.cjs [--budget])
+│   ├── init.sh.template                   ← Alternativa Bash pura de init.cjs
+│   ├── harness-start.cjs.template         ← Crea un workspace de tarea
+│   ├── harness-finish.cjs.template        ← Archiva y cierra un workspace
+│   ├── harness-lib.cjs.template           ← Lógica común de start, finish, coherencia y presupuesto de contexto (se instala como scripts/harness-lib.cjs; el proyecto instalado también recibe .harness/kit-templates/ y un .harness/backups/ ignorado por git)
+│   ├── harness-link-skills.cjs.template   ← Copia .harness/skills/ en cada agente detectado (.claude, .gemini, .opencode, .cursor, .qwen, .codex, .kilocode, .kimi-code) y registra las copias en .gitignore
+│   ├── harness-merge-instructions.cjs.template ← Fusiona las secciones del kit (y retira bloques obsoletos intactos) en AGENTS.md / CLAUDE.md / GEMINI.md / … con marcas <!-- harness-kit:ID -->, sin pisar lo del proyecto
 │   ├── harness-agents.json                ← Matriz de agentes (rutas, detección, ficheros de instrucciones) que leen ambos scripts
 │   ├── AGENT_POINTER.md.template          ← Fichero "lee AGENTS.md primero" para agentes con fichero propio (QWEN.md…)
 │   ├── code-graph/                        ← Fragmentos por motor de código (codebase-memory | codegraph | none): enrutamiento de AGENTS.md, mantenimiento, entrada de .mcp.json
@@ -101,12 +103,11 @@ harness-kit-install/
 │   │   └── AGENT_SPECIALIST.template.md       ← Agente especialista genérico
 │   ├── context/                           ← Plantillas de .harness/context/ (index, activeContext, progress…)
 │   ├── docs/
-│   │   ├── AGENTS_REFERENCE.md.template   ← Referencia extendida del protocolo
-│   │   └── KNOWLEDGE_GRAPHS.md.template   ← Motor de código + enrutamiento del conocimiento: perfiles, coste, troubleshooting (v4)
+│   │   └── AGENTS_REFERENCE.md.template   ← Referencia extendida bajo demanda (roles, flujo, mapa del repo, búsqueda)
 │   └── skills/
-│       ├── doc-code-audit/                ← Skill de careo doc↔código (v4, solo CODE/MIXTO-con-MCP)
-│       ├── load-memory.md
-│       └── update-memory.md
+│       ├── doc-code-audit/                ← Skill de careo doc↔código (v4, solo si se instaló un motor de código)
+│       ├── load-memory/SKILL.md
+│       └── update-memory/SKILL.md
 │
 ├── rules-library/                         ← Biblioteca de reglas por tecnología
 │   ├── agent-git-reviewer.md              ← Commits semánticos y seguros
@@ -134,15 +135,15 @@ harness-kit-install/
 ## Cómo usar este kit
 
 ### Opción A — Proyecto nuevo desde cero
-1. Copia `harness-kit-install/` a la raíz de tu nuevo proyecto
+1. Clona el kit **fuera** de tu proyecto (no lo copies dentro) y deja que tu agente lea esa carpeta
 2. Abre un chat con Claude Code
-3. Pega el contenido de `prompts/01_init.md`
+3. Pídele que lea `<ruta-al-kit>/prompts/01_init.md` y lo siga
 4. La IA te hará preguntas si falta contexto (via `questionnaire/project_discovery.md`)
 5. Al terminar tendrás el harness completo de tu proyecto
 
 ### Opción B — Proyecto existente sin harness
-1. Copia solo `harness-kit-install/` al repositorio
-2. Usa `prompts/01_init.md` — la IA analizará lo que ya existe y completará lo que falta
+1. Clona el kit fuera del repositorio
+2. Pide al agente que siga `<ruta-al-kit>/prompts/01_init.md` — la IA analizará lo que ya existe y completará lo que falta. Si detecta un esqueleto anterior del harness, hace antes una copia de seguridad (`.harness/backups/`) y ajusta la estructura en modo actualización (o dice que no hay nada que ajustar)
 
 ### Opción C — Añadir un agente nuevo a un proyecto ya harnessado
 1. Usa `prompts/02_new_agent.md` con el contexto de tu proyecto
@@ -152,9 +153,9 @@ harness-kit-install/
 
 ## Los 5 principios del Harness
 
-1. **Tarea Única** — Un agente, un workspace, un conjunto de criterios de aceptación. No avanzar hasta que pasen.
-2. **Handshake** — Al arrancar: ejecutar `node init.js` + leer `STATE.md` + revisar workspaces activos. Siempre.
-3. **Hand-off** — Al terminar: completar `session.md` + ejecutar `harness-finish.js` + commit. Siempre.
+1. **Tarea Única** — Un agente, un workspace, un conjunto de criterios de aceptación. No avanzar hasta que pasen. Las tareas se agrupan en propuestas; en paralelo, máximo 3 workspaces.
+2. **Handshake** — Al iniciar sesión nueva: ejecutar `node init.cjs` una sola vez, leer el contexto mínimo (`activeContext.md`) y consultar `STATE.md` / `docs/AGENTS_REFERENCE.md` bajo demanda.
+3. **Hand-off** — Al terminar: completar `session.md` + ejecutar `harness-finish.cjs` + commit. Siempre.
 4. **Orquestador primero** — El orquestador coordina y crea workspaces. Los especialistas ejecutan.
 5. **Verificación antes de avance** — Si no hay comando que confirme que funciona, no cuenta como hecho.
 
@@ -165,6 +166,6 @@ harness-kit-install/
 Diseñado para funcionar con:
 - **Claude Code** (CLI de Anthropic) — uso principal
 - **Gemini CLI**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
-  los skills se enlazan en la carpeta nativa de cada agente y los ficheros de instrucciones se
+  los skills canónicos de `.harness/skills/` se copian en la carpeta nativa de cada agente detectado (quedando ignorados allí en Git) y los ficheros de instrucciones se
   fusionan con marcas `<!-- harness-kit:ID -->` (matriz de agentes: `templates/harness-agents.json`)
 - **Cualquier LLM** con acceso a ficheros — usando los prompts manualmente

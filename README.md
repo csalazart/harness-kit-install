@@ -1,6 +1,6 @@
 # Harness Engineering Kit
 > Reusable kit to apply the Engineering Harness methodology to any software project.
-> Version: 1.5.0 | Updated: 2026-11-13 | [Changelog](CHANGELOG.md)
+> Version: 1.6.0 | Updated: 2026-12-01 | [Changelog](CHANGELOG.md)
 
 > **Version labels:** the short labels used across this kit (`v2`, `v3`, `v4`, e.g. in
 > `prompts/07_upgrade_v3_to_v4.md`) are the same numbering as the kit version: **v2 = 1.2,
@@ -19,12 +19,14 @@ It uses a **Workspace-based Lean architecture**: each task gets an isolated work
 
 **Source code** is served by a **code engine** (AST + semantic call resolution, reindexed
 for free), or by none, depending on a project **profile** computed from the codebase's
-size: **DOC** (0–20 files) installs no engine and the code is read directly; **MIXTO**
-(21–100) makes the engine optional; **CODE** (>100) makes it mandatory.
+size: **DOC** (0–20 files), **MIXTO** (21–100) or **CODE** (>100). In every profile the engine
+is **optional** — `grep`/`Glob`/`Read` are the base and the harness works the same without it;
+a bigger project just benefits more from one.
 
 The **knowledge layer** (`.harness/`, `docs/`, `plan/`) has no index: it is consulted
 through `.harness/context/index.md`, the OKF brain if installed (see harness-okf below)
-and Grep/Read. See `docs/KNOWLEDGE_GRAPHS.md` in an installed project for the routing details.
+and Grep/Read. Optional search tools (`codegraph`, `codebase-memory`, `qmd`) have one guide
+each plus an index in this kit: [`docs/busqueda/INDEX.md`](docs/busqueda/INDEX.md).
 
 The **code engine** is selectable: `codebase-memory-mcp`, `codegraph` (alternative), or
 `auto`, where the AI picks the better fit for the project. Only one runs at a time; the choice is
@@ -75,20 +77,23 @@ harness-kit-install/
 │   └── project_discovery.md               ← Questions the AI asks if context is missing
 │
 ├── templates/                             ← Templates for control files
-│   ├── CLAUDE.md.template                 ← Master project file (Claude Code)
-│   ├── AGENTS.md.template                 ← Universal protocol (all models)
-│   ├── GEMINI.md.template                 ← Gemini-specific addendum
+│   ├── CLAUDE.md.template                 ← Concise Claude Code file (imports @AGENTS.md)
+│   ├── AGENTS.md.template                 ← Minimal always-loaded universal core + trigger table
+│   ├── GEMINI.md.template                 ← Gemini-specific addendum (imports @AGENTS.md)
 │   ├── STATE.md.template                  ← Backlog + decisions (source of truth)
 │   ├── orden.md.template                  ← Task workspace briefing
 │   ├── SESSION.md.template                ← Task workspace working area
 │   ├── PROFILE.md.template                ← Project profile: DOC/MIXTO/CODE (v4)
 │   ├── .mcp.json.template                 ← codebase-memory-mcp server declaration (v4)
-│   ├── init.js.template                   ← Environment health check (node init.js)
-│   ├── init.sh.template                   ← Bash-only alternative to init.js
-│   ├── harness-start.js.template          ← Creates a task workspace
-│   ├── harness-finish.js.template         ← Archives and closes a workspace
-│   ├── harness-link-skills.js.template    ← Links .harness/skills/ into every detected agent (.claude, .gemini, .opencode, .cursor, .qwen, .kilocode, .kimi-code, .agents)
-│   ├── harness-merge-instructions.js.template ← Merges kit sections into AGENTS.md / CLAUDE.md / GEMINI.md / … using <!-- harness-kit:ID --> markers, never overwriting the project's own content
+│   ├── init.cjs.template                  ← Environment health & context budget check (node init.cjs [--budget])
+│   ├── init.sh.template                   ← Bash-only alternative to init.cjs
+│   ├── harness-start.cjs.template         ← Creates a task workspace
+│   ├── harness-finish.cjs.template        ← Archives and closes a workspace
+│   ├── harness-lib.cjs.template           ← Shared logic of start, finish, coherence and context budget (installed as scripts/harness-lib.cjs; the installed project also gets .harness/kit-templates/ and a git-ignored .harness/backups/)
+│   ├── harness-link-skills.cjs.template   ← Copies .harness/skills/ into every detected agent (.claude, .gemini, .opencode, .cursor, .qwen, .codex, .kilocode, .kimi-code) and registers copied paths in .gitignore
+│   ├── harness-guard-env.cjs.template     ← Guard blocking reads/edits of .env credential files (allows .env.example)
+│   ├── harness-link-hooks.cjs.template    ← Registers that guard as a hook/plugin in each detected agent
+│   ├── harness-merge-instructions.cjs.template ← Merges kit sections (and prunes untouched retired blocks) in AGENTS.md / CLAUDE.md / GEMINI.md / … using <!-- harness-kit:ID --> markers, never overwriting the project's own content
 │   ├── harness-agents.json                ← Agent matrix (paths, detection, instruction files) read by both scripts
 │   ├── AGENT_POINTER.md.template          ← "Read AGENTS.md first" file for agents with their own instruction file (QWEN.md…)
 │   ├── code-graph/                        ← Code-graph engine fragments (codebase-memory | codegraph | none): AGENTS.md routing, maintenance, .mcp.json entry
@@ -100,12 +105,11 @@ harness-kit-install/
 │   │   └── AGENT_SPECIALIST.template.md       ← Generic specialist agent
 │   ├── context/                           ← .harness/context/ templates (index, activeContext, progress, …)
 │   ├── docs/
-│   │   ├── AGENTS_REFERENCE.md.template   ← Extended protocol reference
-│   │   └── KNOWLEDGE_GRAPHS.md.template   ← Code engine + knowledge routing: profiles, cost, troubleshooting (v4)
+│   │   └── AGENTS_REFERENCE.md.template   ← On-demand extended reference (roles, workflow, repo map, knowledge search)
 │   └── skills/
-│       ├── doc-code-audit/                ← Docs↔code cross-check skill (v4, CODE/MIXTO-con-MCP only)
-│       ├── load-memory.md
-│       └── update-memory.md
+│       ├── doc-code-audit/                ← Docs↔code cross-check skill (v4, only when a code engine was installed)
+│       ├── load-memory/SKILL.md
+│       └── update-memory/SKILL.md
 │
 ├── rules-library/                         ← Technology rules library
 │   ├── agent-git-reviewer.md              ← Semantic and safe commits
@@ -133,15 +137,15 @@ harness-kit-install/
 ## How to use this kit
 
 ### Option A — New project from scratch
-1. Copy `harness-kit-install/` to the root of your new project
-2. Open a chat with Claude Code
-3. Paste the content of `prompts/01_init.md`
+1. Clone the kit **outside** your project (do not copy it into it) and let your agent read that folder
+2. Open a chat with Claude Code in your new project
+3. Ask it to read `<path-to-kit>/prompts/01_init.md` and follow it
 4. The AI will ask questions if context is missing (via `questionnaire/project_discovery.md`)
 5. Upon completion, you will have the full harness for your project
 
 ### Option B — Existing project without harness
-1. Copy only `harness-kit-install/` to the repository
-2. Use `prompts/01_init.md` — the AI will analyze what already exists and complete what is missing
+1. Clone the kit outside the repository
+2. Ask the agent to follow `<path-to-kit>/prompts/01_init.md` — the AI will analyze what already exists and complete what is missing. If a previous harness skeleton is detected it takes a backup first (`.harness/backups/`) and adjusts the structure in update mode (or says there is nothing to adjust)
 
 ### Option C — Add a new agent to an already harnessed project
 1. Use `prompts/02_new_agent.md` with your project context
@@ -152,8 +156,8 @@ harness-kit-install/
 ## The 5 Principles of the Harness
 
 1. **Single Task** — One agent, one workspace, one set of acceptance criteria. Do not advance until they pass.
-2. **Handshake** — On startup: run `node init.js` + read `STATE.md` + check active workspaces. Always.
-3. **Hand-off** — On completion: fill `session.md` + run `harness-finish.js` + commit. Always.
+2. **Handshake** — On new-session startup: run `node init.cjs` once, load minimal context (`activeContext.md`), and consult `STATE.md` / `docs/AGENTS_REFERENCE.md` on demand.
+3. **Hand-off** — On completion: fill `session.md` + run `harness-finish.cjs` + commit. Always.
 4. **Orchestrator first** — The orchestrator coordinates and creates workspaces. Specialists execute.
 5. **Verification before advancement** — If there is no command to confirm it works, it doesn't count as done.
 
@@ -164,6 +168,6 @@ harness-kit-install/
 Designed to work with:
 - **Claude Code** (Anthropic CLI) — primary use
 - **Gemini CLI**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
-  skills are linked into each agent's native folder and instruction files are merged with
+  canonical skills in `.harness/skills/` are copied into each detected agent's native folder (and git-ignored there) and instruction files are merged with
   `<!-- harness-kit:ID -->` markers (agent matrix: `templates/harness-agents.json`)
 - **Any LLM** with file access — using the prompts manually

@@ -2,12 +2,13 @@
 
 ## Para un proyecto nuevo
 
-### Paso 1 — Requisitos y Copia del kit
+### Paso 1 — Requisitos y clona el kit fuera de tu proyecto
 Asegúrate de tener **Node.js** instalado (`node -v` para verificar).
 
 ```bash
-cp -r harness-kit-install/ /tu/nuevo/proyecto/harness-kit
+git clone <url-del-kit> ~/herramientas/harness-kit   # en cualquier sitio FUERA de tu proyecto; no lo copies dentro
 ```
+Tu agente debe poder leer esa carpeta (p. ej. con la opción de directorios adicionales).
 
 ### Paso 2 — Abre Claude Code en tu proyecto
 ```bash
@@ -16,41 +17,48 @@ claude
 ```
 
 ### Paso 3 — Pega el prompt de inicialización
-Copia el contenido de `harness-kit-install/prompts/01_init.md` y envíalo al chat.
+Pide al agente que lea `<ruta-al-kit>/prompts/01_init.md` y lo siga (o pega su contenido).
 
 ### Paso 4 — Responde las preguntas
 La IA te preguntará sobre tu proyecto (nombre, tipo, stack, módulos, estado).
-Las preguntas están documentadas en `harness-kit-install/questionnaire/project_discovery.md` como referencia.
+Las preguntas están documentadas en `<ruta-al-kit>/questionnaire/project_discovery.md` como referencia.
 Si ya tienes documentación (`README.md`, `package.json`, etc.), díselo — la analizará directamente.
 
 ### Paso 5 — El harness queda listo
 Al terminar tendrás en la raíz de tu proyecto:
 ```
-CLAUDE.md                          ← contexto para Claude Code
-AGENTS.md                          ← protocolo universal (todos los modelos)
-init.js                            ← verificación del entorno (node init.js)
-harness-kit-install/                       ← kit completo (no borrar, los prompts lo referencian)
+CLAUDE.md                          ← contexto conciso para Claude Code (importa @AGENTS.md)
+AGENTS.md                          ← núcleo mínimo universal + tabla de disparadores
+docs/
+└── AGENTS_REFERENCE.md            ← referencia extendida bajo demanda (roles, flujo, mapa del repo)
+init.cjs                           ← salud del entorno y presupuesto de contexto (node init.cjs [--budget])
 scripts/
-├── harness-start.js               ← crea un workspace de tarea
-└── harness-finish.js              ← archiva y cierra un workspace
+├── harness-start.cjs              ← crea un workspace de tarea
+├── harness-finish.cjs             ← archiva y cierra un workspace
+├── harness-link-skills.cjs        ← copia .harness/skills/ al agente activo y actualiza .gitignore
+├── harness-merge-instructions.cjs ← fusiona AGENTS.md/CLAUDE.md/… con marcas
+└── harness-lib.cjs                ← lógica común de start, finish, coherencia y presupuesto de contexto
 .harness/
 ├── STATE.md                       ← backlog + decisiones (fuente de verdad)
 ├── PROFILE.md                     ← perfil del proyecto: DOC/MIXTO/CODE, decide si se instala un motor de código
+├── skills/                        ← fuente canónica en Git de los skills del arnés
 ├── rules/
 │   ├── orchestrator.md            ← reglas del agente orquestador
 │   ├── git-reviewer.md            ← agente revisor de commits
 │   └── {modulo}.md                ← uno por área del proyecto (backend, frontend, etc.)
 ├── workspaces/                    ← oficinas de trabajo temporales por tarea
+├── kit-templates/                 ← plantillas mínimas que necesita `harness-merge-instructions --sync`
+├── backups/                       ← copias de seguridad previas (local, ignorada por git)
 └── logs/
     └── SUMMARY.md                 ← historial cronológico inverso (auto-generado)
 .mcp.json                          ← servidor codebase-memory-mcp, solo si el perfil lo requiere
 ```
 
-> **Motor de código y conocimiento:** un motor de código (`codebase-memory-mcp` o `codegraph`, a
-> tu elección o `auto`) solo se instala si el perfil del proyecto es CODE, o MIXTO y decides
-> activarlo; con DOC el código se lee directamente. El conocimiento (docs, `.harness/`, `plan/`) no
-> tiene índice: se consulta con `.harness/context/index.md`, el cerebro OKF si está instalado, y
-> Grep/Read. Ver `docs/KNOWLEDGE_GRAPHS.md` una vez instalado para la tabla de enrutamiento completa.
+> **Motor de código y conocimiento:** un motor de código es **opcional** en cualquier perfil y se
+> te pregunta una sola vez (por defecto: no). Sin él, el código se lee con Grep/Glob/Read. Las
+> herramientas opcionales (`codegraph`, `codebase-memory`, `qmd`) tienen una guía cada una en
+> `docs/busqueda/` de este kit (empieza por `INDEX.md`). El conocimiento (docs, `.harness/`, `plan/`)
+> se consulta con `.harness/context/index.md`, el cerebro OKF si está instalado, y Grep/Read.
 
 ---
 
@@ -59,13 +67,13 @@ scripts/
 ```
 1. Abre el chat (CLAUDE.md ya cargado)
 2. Di: "Quiero trabajar en [tarea]"
-3. La IA (Orquestador) ejecuta: node scripts/harness-start.js --task nombre_tarea
+3. La IA (Orquestador) ejecuta: node scripts/harness-start.cjs --task nombre_tarea
    → Crea .harness/workspaces/nombre_tarea/orden.md + session.md automáticamente
 4. La IA (Orquestador) completa los criterios de aceptación en el orden.md ya creado
 5. Abre una sesión nueva para el especialista y di:
    "Lee .harness/rules/{area}.md y ejecuta la tarea en .harness/workspaces/nombre_tarea/orden.md"
 6. Al terminar el agente especialista, el orquestador cierra:
-   node scripts/harness-finish.js --task nombre_tarea
+   node scripts/harness-finish.cjs --task nombre_tarea
    → Archiva la sesión, actualiza STATE.md y añade entrada a logs/SUMMARY.md
    ⚠️  Después del archivo, elimina físicamente .harness/workspaces/{tarea}/
       Asegúrate de que todo esté commiteado antes de ejecutar este paso.
