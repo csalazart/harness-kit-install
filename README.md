@@ -1,6 +1,6 @@
 # Harness Engineering Kit
 > Reusable kit to apply the Engineering Harness methodology to any software project.
-> Version: 1.6.0 | Updated: 2026-12-01 | [Changelog](CHANGELOG.md)
+> Version: 1.7.0 | Updated: 2026-12-02 | [Changelog](CHANGELOG.md)
 
 > **Version labels:** the short labels used across this kit (`v2`, `v3`, `v4`, e.g. in
 > `prompts/07_upgrade_v3_to_v4.md`) are the same numbering as the kit version: **v2 = 1.2,
@@ -91,6 +91,8 @@ harness-kit-install/
 │   ├── harness-finish.cjs.template        ← Archives and closes a workspace
 │   ├── harness-lib.cjs.template           ← Shared logic of start, finish, coherence and context budget (installed as scripts/harness-lib.cjs; the installed project also gets .harness/kit-templates/ and a git-ignored .harness/backups/)
 │   ├── harness-link-skills.cjs.template   ← Copies .harness/skills/ into every detected agent (.claude, .gemini, .opencode, .cursor, .qwen, .codex, .kilocode, .kimi-code) and registers copied paths in .gitignore
+│   ├── harness-link-rules.cjs.template    ← Copies path-scoped rules from .harness/path-rules/ to agents that support them (.claude/rules/) and generates INDEX.md
+│   ├── path-rules/                        ← Templates for path-scoped rules (database, access, external integrations, tests)
 │   ├── harness-guard-env.cjs.template     ← Guard blocking reads/edits of .env credential files (allows .env.example)
 │   ├── harness-link-hooks.cjs.template    ← Registers that guard as a hook/plugin in each detected agent
 │   ├── harness-merge-instructions.cjs.template ← Merges kit sections (and prunes untouched retired blocks) in AGENTS.md / CLAUDE.md / GEMINI.md / … using <!-- harness-kit:ID --> markers, never overwriting the project's own content
