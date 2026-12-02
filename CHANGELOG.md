@@ -31,6 +31,25 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-02
+
+### Added
+- Path-scoped rules (`PLAN_V14_RULES_POR_CONTEXTO.md`): canonical source `.harness/path-rules/<topic>.md` (frontmatter `paths` required), `scripts/harness-link-rules.cjs` (copies to `.claude/rules/` for agents with the new `rules` capability in `harness-agents.json`, rejects files without `paths`, warns about globs with no match, writes `INDEX.md` and a `# harness-kit:rules` `.gitignore` block, `--check`/`--dry-run`/`--list`), templates in `templates/path-rules/` and a new `01_init.md` §6b with the classification table and the load test. `AGENTS.md` gets one trigger row pointing to `INDEX.md`.
+- `init.cjs --budget` counts `.claude/rules/` files without `paths` (always loaded) and lists the conditional ones apart.
+- Update mode now diagnoses and proposes (never rewrites project prose): movable restrictions, unadapted rules, `git push` in the reviewer, matcher/permissions.
+- Guide: load test (§5.4b) and hooks & permissions (§12).
+- Optional install-time rules (asked, never default; `01_init.md` §11b): `templates/optional/skills/desplegar/SKILL.md` (user-only deploy skill with `disable-model-invocation: true`, no push) and `templates/optional/git-hooks/commit-msg` (rejects AI co-authorship/attribution, allows human co-authors; activated with `core.hooksPath` after confirmation).
+
+### Changed
+- `CLAUDE.md.template`: `{{PROJECT_SPECIFIC_RESTRICTIONS}}` → `{{UNIVERSAL_RESTRICTIONS}}` (max. 5, universal only) plus a pointer to path rules; domain notes point to `.harness/context/`.
+- **Permissions (behavior change for new projects):** `settings.json.template` no longer auto-approves `git add *`, `git commit -m *`, `node init.js*` or `node scripts/*` (now `node scripts/harness-*`); the `.env` guard matcher includes `PowerShell`. `harness-link-hooks` updates the matcher that an earlier kit version installed and keeps a customized one.
+- `rules-library/` files are no longer copied as is: `01_init.md` §6 asks to replace the «copy and adapt» header and check against the real stack.
+
+### Fixed
+- `agent-git-reviewer` rule no longer orders `git push`; publishing is the user's decision.
+- `doc-code-audit` template: `allowed-tools` now lists the code-engine tools (`Bash(codegraph *)`, `mcp__codegraph__codegraph_explore` and the `codebase-memory-mcp` ones); with `context: fork` the subagent could not call them before. Found while migrating atalaya-defi.
+- `codegraph` maintenance block: `codegraph sync -q .` is now the primary command; `scripts/index-code.*` are mentioned only if the project installed them.
+
 ## [1.6.0] - 2026-12-01
 
 ### Changed (skills)
