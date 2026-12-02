@@ -48,6 +48,11 @@ Si no se puede responder alguna de estas desde los ficheros existentes, pregunta
    - Área 3: ___
    (añadir las que necesites)
 
+6b. Para cada área: ¿qué rutas o ficheros abarca y qué normas propias tiene que solo importan al tocarlos?
+   (ej: "base de datos → prisma/**: las migraciones no se editan a mano";
+        "conectores externos → src/lib/fuentes/**: un proveedor caído no debe devolver 500")
+   No incluyas normas de procesos que se ejecutan (publicar, liberar) ni preferencias personales.
+
 7. ¿Cuáles son las dependencias entre áreas?
    (ej: "el frontend depende de que la API esté lista",
         "los tests dependen de que el contrato compile")
@@ -113,7 +118,8 @@ Si no se puede responder alguna de estas desde los ficheros existentes, pregunta
     - Dev server: ___
     - Deploy: ___
 
-17. ¿Hay algo que la IA NO debe hacer nunca en este proyecto?
+17. ¿Hay algo que la IA NO debe hacer nunca en este proyecto, en CUALQUIER tarea?
+    (solo lo universal, máx. 5; lo que depende de unas rutas concretas va en la pregunta 6b)
     (ej: "nunca modificar los archivos de producción directamente",
          "nunca commitear credenciales", "nunca hacer push a main sin PR")
 

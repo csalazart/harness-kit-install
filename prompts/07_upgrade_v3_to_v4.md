@@ -4,7 +4,7 @@
 > harness-okf) y quiere pasar a **v4** (perfilado del proyecto en `.harness/PROFILE.md` +
 > motor de código condicional: `codebase-memory-mcp` o `codegraph`).
 >
-> **Equivalencia de versiones:** v3 = kit 1.3 y v4 = kit 1.4 en adelante (hoy 1.6.0). Este
+> **Equivalencia de versiones:** v3 = kit 1.3 y v4 = kit 1.4 en adelante (hoy 1.7.0). Este
 > prompt lleva un proyecto 1.3 a la versión actual del kit (ver `CHANGELOG_ES.md`).
 >
 > **No uses `01_init.md` para este caso.** `01_init.md` asume terreno virgen o completa
@@ -204,7 +204,7 @@ PLAN DE ACTUALIZACIÓN v3 → v4
      contrasta tu propuesta contra él explícitamente** — no la presentes
      como si fuera la primera vez que el proyecto se plantea la pregunta.
    - `.harness/PROFILE.md`: crear con el perfilado de este paso (incluye
-     `Kit-Version: 1.6.0` — ver `templates/PROFILE.md.template`).
+     `Kit-Version: 1.7.0` — ver `templates/PROFILE.md.template`).
    - Si el perfil lo requiere: el motor de código elegido — `codebase-memory` o `codegraph`,
      decidido como en la Fase B.6.b de `01_init.md` (§3.5.2 / §3.5.2-B).
 

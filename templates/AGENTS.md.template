@@ -52,6 +52,7 @@
 |---|---|
 | Vas a modificar código | Ejecuta `node init.cjs` una vez al inicio (si devuelve `[HARNESS FAIL]`, detente) |
 | Actúas como orquestador o especialista | Lee `.harness/rules/orchestrator.md` o `.harness/rules/<área>.md` |
+| Vas a tocar ficheros de un área con norma propia | Lee `.harness/path-rules/INDEX.md` y la norma cuyo patrón coincida (Claude Code la carga solo al leer o editar esos ficheros) |
 | Planificas trabajo nuevo o revisas backlog | Lee `.harness/STATE.md` y `.harness/context/plans-index.md`; crea propuestas desde `.harness/plans/_plantilla.md` (`docs/AGENTS_REFERENCE.md` §3) |
 | Abres o retomas una tarea | Orquestador: ejecuta `node scripts/harness-start.cjs --task <ID> [--paralelo]` y rellena `.harness/workspaces/<ID>/orden.md`. Especialista: lee `orden.md` y `session.md` del workspace activo |
 | Cierras una tarea o una propuesta | Especialista: sigue el bloque de cierre en `session.md`. Orquestador: ejecuta `node scripts/harness-finish.cjs --task <ID>`; si completó la propuesta, sigue «Cierre manual de una propuesta» en `docs/AGENTS_REFERENCE.md` §3 |

@@ -1,0 +1,15 @@
+#!/bin/sh
+# harness-kit (opcional): rechaza mensajes de commit con atribución o coautoría de IA.
+# Permite coautores humanos (`Co-authored-by: Nombre <correo>`). Activar con:
+#   git config core.hooksPath .githooks
+# Ajusta la lista IA_RE si usas otras herramientas.
+FILE="$1"
+IA_RE='(claude|anthropic|copilot|openai|chatgpt|gpt-[0-9]|gemini|codex|cursor|qwen|kimi|kilo ?code|opencode|noreply@anthropic\.com)'
+
+if grep -iE "^[[:space:]]*Co-authored-by:.*${IA_RE}" "$FILE" >/dev/null 2>&1 \
+  || grep -iE "^[[:space:]]*(Generated|Created|Written) (with|by) .*${IA_RE}" "$FILE" >/dev/null 2>&1 \
+  || grep -E "^[[:space:]]*🤖" "$FILE" >/dev/null 2>&1; then
+  echo "commit-msg: el mensaje incluye coautoría o atribución de IA (regla del proyecto). Quítala y vuelve a commitear." >&2
+  exit 1
+fi
+exit 0
