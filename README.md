@@ -1,11 +1,59 @@
 # Harness Engineering Kit
-> Reusable kit to apply the Engineering Harness methodology to any software project.
+
+**Give your coding agent a method: one task at a time, a written handoff and a command that proves it works.**
+
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+![Node.js](https://img.shields.io/badge/node.js-required-339933)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
+**English** · [Español](README_ES.md)
+
+[Quick start](#quick-start) · [In action](#see-it-in-action) · [Guide](QUICKSTART.md) · [Changelog](CHANGELOG.md) · [License](#license)
+
 > Version: 1.8.0 | Updated: 2026-12-03 | [Changelog](CHANGELOG.md)
 
-> **Version labels:** the short labels used across this kit (`v2`, `v3`, `v4`, e.g. in
-> `prompts/07_upgrade_v3_to_v4.md`) are the same numbering as the kit version: **v2 = 1.2,
-> v3 = 1.3, v4 = 1.4**. Wherever you read "v4", read "1.4" — a "v3→v4 upgrade" is a
-> "1.3→1.4 upgrade". Details in the [Changelog](CHANGELOG.md).
+---
+
+## Why
+
+AI coding agents lose context between sessions, drift away from the task and report work as done
+without checking it. This kit installs a harness in your project that keeps the agent on one task,
+records what happened and requires verification before moving on.
+
+---
+
+## See it in action
+
+The harness check fails before a task starts, so the agent stops without touching code, explains
+why and proposes the fix.
+
+![Harness failure report: failed checks table and proposed fix commands](samples/capture-full.png)
+
+[About this sample](samples/README.md)
+
+---
+
+## Quick start
+
+1. Clone the kit **outside** your project:
+
+   ```
+   git clone https://github.com/csalazart/harness-kit-install.git
+   ```
+
+2. Open your agent inside your project and ask it:
+
+   ```
+   Read <path-to-kit>/prompts/01_init.md and follow it
+   ```
+
+3. Check the result:
+
+   ```
+   node init.cjs
+   ```
+
+More detail in the [quick start guide](QUICKSTART.md).
 
 ---
 
@@ -43,13 +91,6 @@ model above).
 
 ---
 
-## Sample: the harness in action
-
-See [samples/](samples/README.md): the harness check fails before a task starts, and the agent
-stops, explains why and proposes the fix.
-
----
-
 ## Requirements
 
 - **Node.js** installed globally (`node -v` to verify)
@@ -59,12 +100,58 @@ stops, explains why and proposes the fix.
 
 ---
 
+## How to use this kit
+
+### Option A — New project from scratch
+1. Clone the kit **outside** your project (do not copy it into it) and let your agent read that folder
+2. Open a chat with Claude Code in your new project
+3. Ask it to read `<path-to-kit>/prompts/01_init.md` and follow it
+4. The AI will ask questions if context is missing (via `questionnaire/project_discovery.md`)
+5. Upon completion, you will have the full harness for your project
+
+### Option B — Existing project without harness
+1. Clone the kit outside the repository
+2. Ask the agent to follow `<path-to-kit>/prompts/01_init.md` — the AI will analyze what already exists and complete what is missing. If a previous harness skeleton is detected it takes a backup first (`.harness/backups/`) and adjusts the structure in update mode (or says there is nothing to adjust)
+
+### Option C — Add a new agent to an already harnessed project
+1. Use `prompts/02_new_agent.md` with your project context
+2. The AI will generate the agent file using `templates/agents/AGENT_SPECIALIST.template.md`
+
+---
+
+## The 5 Principles of the Harness
+
+1. **Single Task** — One agent, one workspace, one set of acceptance criteria. Do not advance until they pass.
+2. **Handshake** — On new-session startup: run `node init.cjs` once, load minimal context (`activeContext.md`), and consult `STATE.md` / `docs/AGENTS_REFERENCE.md` on demand.
+3. **Hand-off** — On completion: fill `session.md` + run `harness-finish.cjs` + commit. Always.
+4. **Orchestrator first** — The orchestrator coordinates and creates workspaces. Specialists execute.
+5. **Verification before advancement** — If there is no command to confirm it works, it doesn't count as done.
+
+---
+
+## Compatibility
+
+Designed to work with:
+- **Claude Code** (Anthropic CLI) — primary use
+- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
+  canonical skills in `.harness/skills/` are copied into each detected agent's native folder (and git-ignored there) and instruction files are merged with
+  `<!-- harness-kit:ID -->` markers (agent matrix: `templates/harness-agents.json`)
+- **Any LLM** with file access — using the prompts manually
+
+---
+
 ## Kit Contents
+
+<details>
+<summary>Show the file tree</summary>
 
 ```
 harness-kit-install/
 ├── README.md                              ← This file
 ├── README_ES.md                           ← Spanish version
+├── LICENSE                                ← Apache License 2.0
+├── NOTICE                                 ← Attribution notice
+├── TRADEMARKS.md                          ← Use of the project name
 ├── CHANGELOG.md                           ← Release history
 ├── CHANGELOG_ES.md                        ← Spanish version
 ├── QUICKSTART.md                          ← Quick start in 5 steps
@@ -141,42 +228,25 @@ harness-kit-install/
 │   └── security-web2.md
 ```
 
----
-
-## How to use this kit
-
-### Option A — New project from scratch
-1. Clone the kit **outside** your project (do not copy it into it) and let your agent read that folder
-2. Open a chat with Claude Code in your new project
-3. Ask it to read `<path-to-kit>/prompts/01_init.md` and follow it
-4. The AI will ask questions if context is missing (via `questionnaire/project_discovery.md`)
-5. Upon completion, you will have the full harness for your project
-
-### Option B — Existing project without harness
-1. Clone the kit outside the repository
-2. Ask the agent to follow `<path-to-kit>/prompts/01_init.md` — the AI will analyze what already exists and complete what is missing. If a previous harness skeleton is detected it takes a backup first (`.harness/backups/`) and adjusts the structure in update mode (or says there is nothing to adjust)
-
-### Option C — Add a new agent to an already harnessed project
-1. Use `prompts/02_new_agent.md` with your project context
-2. The AI will generate the agent file using `templates/agents/AGENT_SPECIALIST.template.md`
+</details>
 
 ---
 
-## The 5 Principles of the Harness
+## Version labels
 
-1. **Single Task** — One agent, one workspace, one set of acceptance criteria. Do not advance until they pass.
-2. **Handshake** — On new-session startup: run `node init.cjs` once, load minimal context (`activeContext.md`), and consult `STATE.md` / `docs/AGENTS_REFERENCE.md` on demand.
-3. **Hand-off** — On completion: fill `session.md` + run `harness-finish.cjs` + commit. Always.
-4. **Orchestrator first** — The orchestrator coordinates and creates workspaces. Specialists execute.
-5. **Verification before advancement** — If there is no command to confirm it works, it doesn't count as done.
+> **Version labels:** the short labels used across this kit (`v2`, `v3`, `v4`, e.g. in
+> `prompts/07_upgrade_v3_to_v4.md`) are the same numbering as the kit version: **v2 = 1.2,
+> v3 = 1.3, v4 = 1.4**. Wherever you read "v4", read "1.4" — a "v3→v4 upgrade" is a
+> "1.3→1.4 upgrade". Details in the [Changelog](CHANGELOG.md).
 
 ---
 
-## Compatibility
+## License
 
-Designed to work with:
-- **Claude Code** (Anthropic CLI) — primary use
-- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
-  canonical skills in `.harness/skills/` are copied into each detected agent's native folder (and git-ignored there) and instruction files are merged with
-  `<!-- harness-kit:ID -->` markers (agent matrix: `templates/harness-agents.json`)
-- **Any LLM** with file access — using the prompts manually
+[Apache License 2.0](LICENSE). Use it, copy it, modify it and adapt it, commercially too.
+
+If you redistribute the kit or a work derived from it, include the [LICENSE](LICENSE), keep the
+attribution in [NOTICE](NOTICE) and mark the files you changed. The license does not cover the project name: see
+[TRADEMARKS.md](TRADEMARKS.md).
+
+Versions up to 1.8.0 were released under the MIT license.

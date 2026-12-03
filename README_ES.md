@@ -1,11 +1,59 @@
 # Harness Engineering Kit
-> Kit reutilizable para aplicar la metodología de Arnés de Ingeniería a cualquier proyecto de software.
+
+**Dale un método a tu agente de código: una tarea cada vez, un relevo por escrito y un comando que demuestra que funciona.**
+
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
+![Node.js](https://img.shields.io/badge/node.js-required-339933)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
+[English](README.md) · **Español**
+
+[Inicio rápido](#inicio-rápido) · [En acción](#míralo-en-acción) · [Guía](QUICKSTART_ES.md) · [Historial](CHANGELOG_ES.md) · [Licencia](#licencia)
+
 > Versión: 1.8.0 | Actualizado: 2026-12-03 | [Historial de cambios](CHANGELOG_ES.md)
 
-> **Etiquetas de versión:** las etiquetas cortas que se usan en todo el kit (`v2`, `v3`,
-> `v4`, p. ej. en `prompts/07_upgrade_v3_to_v4.md`) son la misma numeración que la
-> versión del kit: **v2 = 1.2, v3 = 1.3, v4 = 1.4**. Donde leas "v4", lee "1.4" — un
-> "upgrade v3→v4" es un "upgrade 1.3→1.4". Detalle en el [Historial de cambios](CHANGELOG_ES.md).
+---
+
+## Por qué
+
+Los agentes de código pierden el contexto entre sesiones, se desvían de la tarea y dan el trabajo
+por hecho sin comprobarlo. Este kit instala en tu proyecto un arnés que mantiene al agente en una
+sola tarea, deja registro de lo ocurrido y exige verificar antes de avanzar.
+
+---
+
+## Míralo en acción
+
+La comprobación del harness falla antes de empezar una tarea, así que el agente se detiene sin
+tocar código, explica la causa y propone el arreglo.
+
+![Informe de fallo del harness: tabla de comprobaciones y comandos de arreglo](samples/capture-full_ES.png)
+
+[Sobre este ejemplo](samples/README_ES.md)
+
+---
+
+## Inicio rápido
+
+1. Clona el kit **fuera** de tu proyecto:
+
+   ```
+   git clone https://github.com/csalazart/harness-kit-install.git
+   ```
+
+2. Abre tu agente dentro de tu proyecto y pídele:
+
+   ```
+   Lee <ruta-al-kit>/prompts/01_init.md y síguelo
+   ```
+
+3. Comprueba el resultado:
+
+   ```
+   node init.cjs
+   ```
+
+Más detalle en la [guía de inicio rápido](QUICKSTART_ES.md).
 
 ---
 
@@ -43,13 +91,6 @@ de la capa de conocimiento y se consulta directamente (ver el modelo arriba).
 
 ---
 
-## Ejemplo: el harness en acción
-
-Ver [samples/](samples/README_ES.md): la comprobación del harness falla antes de empezar una tarea,
-y el agente se detiene, explica la causa y propone el arreglo.
-
----
-
 ## Requisitos
 
 - **Node.js** instalado globalmente (`node -v` para verificar)
@@ -59,12 +100,58 @@ y el agente se detiene, explica la causa y propone el arreglo.
 
 ---
 
+## Cómo usar este kit
+
+### Opción A — Proyecto nuevo desde cero
+1. Clona el kit **fuera** de tu proyecto (no lo copies dentro) y deja que tu agente lea esa carpeta
+2. Abre un chat con Claude Code
+3. Pídele que lea `<ruta-al-kit>/prompts/01_init.md` y lo siga
+4. La IA te hará preguntas si falta contexto (via `questionnaire/project_discovery.md`)
+5. Al terminar tendrás el harness completo de tu proyecto
+
+### Opción B — Proyecto existente sin harness
+1. Clona el kit fuera del repositorio
+2. Pide al agente que siga `<ruta-al-kit>/prompts/01_init.md` — la IA analizará lo que ya existe y completará lo que falta. Si detecta un esqueleto anterior del harness, hace antes una copia de seguridad (`.harness/backups/`) y ajusta la estructura en modo actualización (o dice que no hay nada que ajustar)
+
+### Opción C — Añadir un agente nuevo a un proyecto ya harnessado
+1. Usa `prompts/02_new_agent.md` con el contexto de tu proyecto
+2. La IA generará el fichero del agente usando `templates/agents/AGENT_SPECIALIST.template.md`
+
+---
+
+## Los 5 principios del Harness
+
+1. **Tarea Única** — Un agente, un workspace, un conjunto de criterios de aceptación. No avanzar hasta que pasen. Las tareas se agrupan en propuestas; en paralelo, máximo 3 workspaces.
+2. **Handshake** — Al iniciar sesión nueva: ejecutar `node init.cjs` una sola vez, leer el contexto mínimo (`activeContext.md`) y consultar `STATE.md` / `docs/AGENTS_REFERENCE.md` bajo demanda.
+3. **Hand-off** — Al terminar: completar `session.md` + ejecutar `harness-finish.cjs` + commit. Siempre.
+4. **Orquestador primero** — El orquestador coordina y crea workspaces. Los especialistas ejecutan.
+5. **Verificación antes de avance** — Si no hay comando que confirme que funciona, no cuenta como hecho.
+
+---
+
+## Compatibilidad
+
+Diseñado para funcionar con:
+- **Claude Code** (CLI de Anthropic) — uso principal
+- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
+  los skills canónicos de `.harness/skills/` se copian en la carpeta nativa de cada agente detectado (quedando ignorados allí en Git) y los ficheros de instrucciones se
+  fusionan con marcas `<!-- harness-kit:ID -->` (matriz de agentes: `templates/harness-agents.json`)
+- **Cualquier LLM** con acceso a ficheros — usando los prompts manualmente
+
+---
+
 ## Contenido del kit
+
+<details>
+<summary>Ver el árbol de ficheros</summary>
 
 ```
 harness-kit-install/
 ├── README.md                              ← Versión en inglés
 ├── README_ES.md                           ← Este fichero
+├── LICENSE                                ← Apache License 2.0
+├── NOTICE                                 ← Aviso de atribución
+├── TRADEMARKS.md                          ← Uso del nombre del proyecto
 ├── CHANGELOG.md                           ← Historial de cambios (inglés)
 ├── CHANGELOG_ES.md                        ← Historial de cambios (español)
 ├── QUICKSTART.md                          ← Arranque rápido en 5 pasos (inglés)
@@ -139,42 +226,25 @@ harness-kit-install/
 │   └── security-web2.md
 ```
 
----
-
-## Cómo usar este kit
-
-### Opción A — Proyecto nuevo desde cero
-1. Clona el kit **fuera** de tu proyecto (no lo copies dentro) y deja que tu agente lea esa carpeta
-2. Abre un chat con Claude Code
-3. Pídele que lea `<ruta-al-kit>/prompts/01_init.md` y lo siga
-4. La IA te hará preguntas si falta contexto (via `questionnaire/project_discovery.md`)
-5. Al terminar tendrás el harness completo de tu proyecto
-
-### Opción B — Proyecto existente sin harness
-1. Clona el kit fuera del repositorio
-2. Pide al agente que siga `<ruta-al-kit>/prompts/01_init.md` — la IA analizará lo que ya existe y completará lo que falta. Si detecta un esqueleto anterior del harness, hace antes una copia de seguridad (`.harness/backups/`) y ajusta la estructura en modo actualización (o dice que no hay nada que ajustar)
-
-### Opción C — Añadir un agente nuevo a un proyecto ya harnessado
-1. Usa `prompts/02_new_agent.md` con el contexto de tu proyecto
-2. La IA generará el fichero del agente usando `templates/agents/AGENT_SPECIALIST.template.md`
+</details>
 
 ---
 
-## Los 5 principios del Harness
+## Etiquetas de versión
 
-1. **Tarea Única** — Un agente, un workspace, un conjunto de criterios de aceptación. No avanzar hasta que pasen. Las tareas se agrupan en propuestas; en paralelo, máximo 3 workspaces.
-2. **Handshake** — Al iniciar sesión nueva: ejecutar `node init.cjs` una sola vez, leer el contexto mínimo (`activeContext.md`) y consultar `STATE.md` / `docs/AGENTS_REFERENCE.md` bajo demanda.
-3. **Hand-off** — Al terminar: completar `session.md` + ejecutar `harness-finish.cjs` + commit. Siempre.
-4. **Orquestador primero** — El orquestador coordina y crea workspaces. Los especialistas ejecutan.
-5. **Verificación antes de avance** — Si no hay comando que confirme que funciona, no cuenta como hecho.
+> **Etiquetas de versión:** las etiquetas cortas que se usan en todo el kit (`v2`, `v3`,
+> `v4`, p. ej. en `prompts/07_upgrade_v3_to_v4.md`) son la misma numeración que la
+> versión del kit: **v2 = 1.2, v3 = 1.3, v4 = 1.4**. Donde leas "v4", lee "1.4" — un
+> "upgrade v3→v4" es un "upgrade 1.3→1.4". Detalle en el [Historial de cambios](CHANGELOG_ES.md).
 
 ---
 
-## Compatibilidad
+## Licencia
 
-Diseñado para funcionar con:
-- **Claude Code** (CLI de Anthropic) — uso principal
-- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
-  los skills canónicos de `.harness/skills/` se copian en la carpeta nativa de cada agente detectado (quedando ignorados allí en Git) y los ficheros de instrucciones se
-  fusionan con marcas `<!-- harness-kit:ID -->` (matriz de agentes: `templates/harness-agents.json`)
-- **Cualquier LLM** con acceso a ficheros — usando los prompts manualmente
+[Apache License 2.0](LICENSE). Úsalo, cópialo, modifícalo y adáptalo, también con fines comerciales.
+
+Si redistribuyes el kit o un trabajo derivado, incluye el fichero [LICENSE](LICENSE), conserva la
+mención del fichero [NOTICE](NOTICE) e indica los ficheros que has modificado. La licencia no cubre el nombre del proyecto: ver
+[TRADEMARKS.md](TRADEMARKS.md).
+
+Las versiones hasta la 1.8.0 se publicaron con licencia MIT.

@@ -32,6 +32,12 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 > Por tanto un "upgrade v3→v4" es un "upgrade 1.3→1.4". Los ficheros conservan la
 > etiqueta corta para no romper enlaces ni proyectos ya instalados.
 
+## [Sin publicar]
+
+### Cambiado
+- La licencia pasa a ser Apache 2.0 con los ficheros `NOTICE` y `TRADEMARKS.md` (mención obligatoria al redistribuir). Las versiones hasta la 1.8.0 se publicaron con MIT.
+- README rediseñado (inglés y español), con un ejemplo del harness en acción en `samples/`.
+
 ## [1.8.0] - 2026-12-03
 
 ### Añadido
