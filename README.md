@@ -43,6 +43,13 @@ model above).
 
 ---
 
+## Sample: the harness in action
+
+See [samples/](samples/README.md): the harness check fails before a task starts, and the agent
+stops, explains why and proposes the fix.
+
+---
+
 ## Requirements
 
 - **Node.js** installed globally (`node -v` to verify)

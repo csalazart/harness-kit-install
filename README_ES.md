@@ -43,6 +43,13 @@ de la capa de conocimiento y se consulta directamente (ver el modelo arriba).
 
 ---
 
+## Ejemplo: el harness en acción
+
+Ver [samples/](samples/README_ES.md): la comprobación del harness falla antes de empezar una tarea,
+y el agente se detiene, explica la causa y propone el arreglo.
+
+---
+
 ## Requisitos
 
 - **Node.js** instalado globalmente (`node -v` para verificar)
