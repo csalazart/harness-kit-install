@@ -2,7 +2,7 @@
 name: doc-code-audit
 description: Carea la documentación del proyecto contra el código real usando el motor de código (codebase-memory o codegraph) e informa de afirmaciones fantasma o desplazadas. Solo perfiles CODE/MIXTO con motor instalado.
 context: fork
-allowed-tools: Read, Grep, Glob, Write
+allowed-tools: Read, Grep, Glob, Write, Bash(codegraph *), mcp__codegraph__codegraph_explore, mcp__codebase-memory-mcp__search_graph, mcp__codebase-memory-mcp__get_code_snippet
 argument-hint: "[ruta] [--orphans]"
 ---
 # Skill: doc-code-audit

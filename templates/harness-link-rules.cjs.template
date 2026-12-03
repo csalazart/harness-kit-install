@@ -1,0 +1,309 @@
+#!/usr/bin/env node
+/**
+ * harness-link-rules.cjs — Copia las normas por ruta de .harness/path-rules/ a los agentes que las soportan
+ * Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
+ *
+ * USO:
+ *   node scripts/harness-link-rules.cjs                 # copia a los agentes detectados con capacidad "rules"
+ *   node scripts/harness-link-rules.cjs --dry-run       # no escribe ficheros ni .gitignore
+ *   node scripts/harness-link-rules.cjs --check         # no escribe; exit 1 si hay copias o índice desfasados
+ *   node scripts/harness-link-rules.cjs --list          # muestra las normas, sus paths y coincidencias
+ *   node scripts/harness-link-rules.cjs --agents=claude-code   # fuerza estos agentes
+ *   node scripts/harness-link-rules.cjs --no-gitignore  # no actualiza .gitignore
+ *   node scripts/harness-link-rules.cjs --root DIR
+ *
+ * MODELO:
+ *   - .harness/path-rules/<tema>.md es la fuente canónica versionada en Git. Cada fichero DEBE llevar
+ *     frontmatter con `paths:` (lista de globs). Una norma sin `paths` se rechaza: se cargaría siempre
+ *     y no ahorraría contexto (debe ir en AGENTS.md/CLAUDE.md o en docs/AGENTS_REFERENCE.md).
+ *   - Solo los agentes con campo "rules" en scripts/harness-agents.json reciben copia (Claude Code en
+ *     .claude/rules/ con `paths`; Antigravity en .agents/rules/ con `trigger: glob` + `globs`). El resto se guía por el índice .harness/path-rules/INDEX.md, enlazado en AGENTS.md.
+ *   - Las copias se registran en .gitignore entre marcas `# harness-kit:rules`; las rules propias del
+ *     proyecto en la carpeta destino no se tocan.
+ *   - Un glob sin ninguna coincidencia en el repositorio se avisa (la norma no se cargaría nunca).
+ */
+
+const fs = require('fs');
+const path = require('path');
+
+const argv = process.argv.slice(2);
+function flag(name) { return argv.includes(`--${name}`); }
+function option(name) {
+  const eq = argv.find(a => a.startsWith(`--${name}=`));
+  if (eq) return eq.slice(name.length + 3);
+  const i = argv.indexOf(`--${name}`);
+  return i !== -1 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : null;
+}
+
+const SCRIPT_DIR = __dirname;
+const ROOT = path.resolve(
+  option('root') || (path.basename(SCRIPT_DIR) === 'scripts' ? path.dirname(SCRIPT_DIR) : process.cwd())
+);
+const SOURCE = path.join(ROOT, '.harness', 'path-rules');
+const DRY = flag('dry-run');
+const CHECK = flag('check');
+const NO_GITIGNORE = flag('no-gitignore');
+const READONLY = DRY || CHECK;
+const PROJECT = (() => {
+  if (!'{{PROJECT_NAME}}'.startsWith('{{')) return '{{PROJECT_NAME}}';
+  try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).name || path.basename(ROOT); }
+  catch { return path.basename(ROOT); }
+})();
+
+const rel = p => path.relative(ROOT, p).split(path.sep).join('/');
+const norm = t => t.replace(/\r\n/g, '\n');
+
+// ── Matriz de agentes ────────────────────────────────────────
+const MATRIX_PATH = path.join(SCRIPT_DIR, 'harness-agents.json');
+if (!fs.existsSync(MATRIX_PATH)) {
+  console.error(`  ❌  Falta ${MATRIX_PATH} (matriz de agentes). Cópialo desde {KIT}/templates/.`);
+  process.exit(1);
+}
+const AGENTS = JSON.parse(fs.readFileSync(MATRIX_PATH, 'utf8')).agents;
+const isDetected = a => (a.detect || []).some(p => fs.existsSync(path.join(ROOT, p)));
+
+const requested = (option('agents') || '').split(',').map(s => s.trim()).filter(Boolean);
+const unknown = requested.filter(id => !AGENTS.some(a => a.id === id));
+if (unknown.length) {
+  console.error(`  ❌  Agentes desconocidos: ${unknown.join(', ')}.`);
+  process.exit(1);
+}
+const selected = AGENTS.filter(a => a.rules && (requested.length ? requested.includes(a.id) : isDetected(a)));
+
+// ── Frontmatter y globs ──────────────────────────────────────
+/** Devuelve { paths: string[]|null, error?: string } leyendo el frontmatter YAML mínimo (`paths:`). */
+function leerPaths(texto) {
+  const t = norm(texto);
+  if (!t.startsWith('---\n')) return { paths: null };
+  const fin = t.indexOf('\n---', 4);
+  if (fin === -1) return { paths: null, error: 'frontmatter sin cierre' };
+  const lineas = t.slice(4, fin).split('\n');
+  const i = lineas.findIndex(l => /^paths\s*:/.test(l));
+  if (i === -1) return { paths: null };
+  const unquote = s => s.trim().replace(/\s+#.*$/, '').replace(/^["']|["']$/g, '').trim();
+  const inline = lineas[i].replace(/^paths\s*:/, '').trim();
+  let lista = [];
+  if (inline && !inline.startsWith('#')) {
+    lista = inline.replace(/^\[|\]$/g, '').split(',').map(unquote);
+  } else {
+    for (let j = i + 1; j < lineas.length; j++) {
+      const m = lineas[j].match(/^\s*-\s+(.*)$/);
+      if (m) lista.push(unquote(m[1]));
+      else if (lineas[j].trim() === '' || /^\s*#/.test(lineas[j])) continue;
+      else break;
+    }
+  }
+  lista = lista.filter(Boolean);
+  return { paths: lista.length ? lista : null };
+}
+
+function globARegex(glob) {
+  let re = '', i = 0;
+  const g = glob.replace(/^\.?\//, '');
+  while (i < g.length) {
+    const c = g[i];
+    if (c === '*') {
+      if (g[i + 1] === '*') {
+        if (g[i + 2] === '/') { re += '(?:.*/)?'; i += 3; } else { re += '.*'; i += 2; }
+      } else { re += '[^/]*'; i++; }
+    } else if (c === '?') { re += '[^/]'; i++; }
+    else if (c === '{') {
+      const j = g.indexOf('}', i);
+      if (j === -1) { re += '\\{'; i++; }
+      else { re += '(?:' + g.slice(i + 1, j).split(',').map(x => x.replace(/[.+^$()|[\]\\]/g, '\\$&')).join('|') + ')'; i = j + 1; }
+    } else { re += c.replace(/[.+^$()|[\]\\]/g, '\\$&'); i++; }
+  }
+  return new RegExp('^' + re + '$');
+}
+
+const IGNORAR = new Set(['.git', 'node_modules', '.next', 'dist', 'build', 'coverage', '.venv', 'target']);
+let ARBOL = null;
+function ficherosDelRepo() {
+  if (ARBOL) return ARBOL;
+  ARBOL = [];
+  (function walk(dir, prefijo) {
+    if (ARBOL.length > 60000) return;
+    let ents;
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      if (e.isDirectory()) {
+        if (IGNORAR.has(e.name) || (prefijo === '.harness/' && e.name === 'backups')) continue;
+        walk(path.join(dir, e.name), prefijo + e.name + '/');
+      } else ARBOL.push(prefijo + e.name);
+    }
+  })(ROOT, '');
+  return ARBOL;
+}
+const coincidencias = glob => { const re = globARegex(glob); return ficherosDelRepo().filter(f => re.test(f)).length; };
+
+/** Texto que se escribe en la carpeta del agente según su `rulesFormat` (sin campo = copia literal, `paths`). */
+function renderizar(agent, r) {
+  if (agent.rulesFormat !== 'antigravity-glob') return r.texto;
+  const t = norm(r.texto);
+  const cuerpo = t.startsWith('---\n') ? t.slice(t.indexOf('\n---', 4) + 4).replace(/^\n+/, '') : t;
+  const titulo = (cuerpo.match(/^#\s+(.+)$/m) || [])[1] || r.nombre.replace(/\.md$/, '');
+  const q = x => JSON.stringify(String(x));
+  return ['---', 'trigger: glob', 'description: ' + q(titulo.trim()), 'globs: ' + q(r.paths.join(', ')), '---', '', cuerpo].join('\n');
+}
+
+// ── Lectura de la fuente ─────────────────────────────────────
+console.log('\n══════════════════════════════════════════════════');
+console.log(`  HARNESS LINK RULES — ${PROJECT}${DRY ? '  (dry-run)' : CHECK ? '  (check)' : ''}`);
+console.log('══════════════════════════════════════════════════\n');
+
+if (!fs.existsSync(SOURCE)) {
+  console.log(`  ℹ️  No existe ${rel(SOURCE)} — no hay normas por ruta. Nada que copiar.\n`);
+  process.exit(0);
+}
+
+const validas = [];
+let rechazadas = 0, avisos = 0;
+for (const f of fs.readdirSync(SOURCE).sort()) {
+  if (!f.endsWith('.md') || f === 'INDEX.md' || f.startsWith('_')) continue;
+  const texto = fs.readFileSync(path.join(SOURCE, f), 'utf8');
+  const { paths, error } = leerPaths(texto);
+  if (!paths) {
+    rechazadas++;
+    console.log(`  ❌  ${f}: ${error || 'sin `paths` en el frontmatter'} — NO se copia (sin paths se cargaría siempre; muévela a AGENTS.md/CLAUDE.md o a docs/AGENTS_REFERENCE.md)`);
+    continue;
+  }
+  const detalle = paths.map(p => ({ glob: p, n: coincidencias(p) }));
+  const vacios = detalle.filter(d => d.n === 0);
+  if (vacios.length) {
+    avisos++;
+    console.log(`  ⚠️  ${f}: sin coincidencias en el repo para ${vacios.map(d => d.glob).join(', ')}`);
+  }
+  validas.push({ nombre: f, texto, paths, detalle });
+}
+
+if (flag('list')) {
+  for (const r of validas) {
+    console.log(`  ${r.nombre}`);
+    r.detalle.forEach(d => console.log(`      ${d.glob}  (${d.n} fichero(s))`));
+  }
+  console.log(`\n  ${validas.length} norma(s) válidas · ${rechazadas} rechazada(s)\n`);
+  process.exit(rechazadas ? 1 : 0);
+}
+
+// ── Índice ───────────────────────────────────────────────────
+function construirIndice() {
+  const filas = validas.map(r => `| \`${r.paths.join('`, `')}\` | \`.harness/path-rules/${r.nombre}\` |`);
+  return [
+    '# Normas por ruta',
+    '',
+    '> Generado por `node scripts/harness-link-rules.cjs`. No lo edites a mano.',
+    '> Antes de modificar ficheros que coincidan con un patrón, lee la norma indicada.',
+    '> Claude Code y Antigravity las cargan al tocar ficheros coincidentes; el resto de agentes debe leerlas con este índice.',
+    '',
+    '| Cuando tocas… | Lee |',
+    '|---|---|',
+    ...(filas.length ? filas : ['| (ninguna) | — |']),
+    ''
+  ].join('\n');
+}
+
+let pendiente = 0; // cambios que haría --check
+const indice = construirIndice();
+const indicePath = path.join(SOURCE, 'INDEX.md');
+const indiceActual = fs.existsSync(indicePath) ? norm(fs.readFileSync(indicePath, 'utf8')) : null;
+if (indiceActual !== indice) {
+  pendiente++;
+  if (!READONLY) fs.writeFileSync(indicePath, indice);
+  console.log(`  📝  INDEX.md ${indiceActual === null ? 'creado' : 'regenerado'} (${validas.length} norma(s))${READONLY ? ' (pendiente)' : ''}`);
+} else {
+  console.log(`  ✅  INDEX.md al día (${validas.length} norma(s))`);
+}
+
+// ── .gitignore ───────────────────────────────────────────────
+const OPEN = '# harness-kit:rules';
+const CLOSE = '# harness-kit:rules end';
+function leerBloque() {
+  const gi = path.join(ROOT, '.gitignore');
+  if (!fs.existsSync(gi)) return { raw: '', lines: [], prev: [], openIdx: -1, closeIdx: -1 };
+  const raw = fs.readFileSync(gi, 'utf8');
+  const lines = raw.replace(/\r\n/g, '\n').split('\n');
+  const openIdx = lines.findIndex(l => l.trim() === OPEN);
+  const closeIdx = openIdx !== -1 ? lines.findIndex((l, i) => i > openIdx && l.trim() === CLOSE) : -1;
+  const prev = openIdx !== -1 && closeIdx !== -1
+    ? lines.slice(openIdx + 1, closeIdx).map(l => l.trim()).filter(l => l && !l.startsWith('#')) : [];
+  return { raw, lines, prev, openIdx, closeIdx };
+}
+
+function escribirBloque(patrones) {
+  if (READONLY || NO_GITIGNORE) return false;
+  const b = leerBloque();
+  const eol = b.raw.includes('\r\n') ? '\r\n' : '\n';
+  const final = [...new Set(patrones)].sort();
+  const bloque = final.length ? [OPEN, ...final, CLOSE] : [];
+  let out;
+  if (b.openIdx !== -1 && b.closeIdx !== -1) {
+    out = [...b.lines.slice(0, b.openIdx), ...bloque, ...b.lines.slice(b.closeIdx + 1)];
+  } else {
+    if (!bloque.length) return false;
+    out = [...b.lines];
+    while (out.length && out[out.length - 1] === '') out.pop();
+    if (out.length) out.push('');
+    out.push(...bloque, '');
+  }
+  const contenido = out.join('\n').replace(/\n*$/, '\n').replace(/\n/g, eol);
+  if (contenido === b.raw) return false;
+  fs.writeFileSync(path.join(ROOT, '.gitignore'), contenido);
+  return true;
+}
+
+// ── Copia por agente ─────────────────────────────────────────
+const bloqueActual = leerBloque();
+const patrones = [];
+const hechos = new Set();
+let ok = 0;
+
+if (!selected.length) console.log('  ℹ️  Ningún agente detectado con soporte de rules por ruta (se usa solo INDEX.md).');
+
+for (const agent of selected) {
+  const destDir = path.join(ROOT, agent.rules);
+  if (hechos.has(destDir)) continue;
+  hechos.add(destDir);
+  const nombres = new Set(validas.map(r => r.nombre));
+  let copiadas = 0, iguales = 0;
+
+  for (const r of validas) {
+    const destino = path.join(destDir, r.nombre);
+    const existente = fs.existsSync(destino) ? norm(fs.readFileSync(destino, 'utf8')) : null;
+    const contenido = renderizar(agent, r);
+    patrones.push(rel(destino));
+    if (existente === norm(contenido)) { iguales++; continue; }
+    pendiente++;
+    copiadas++;
+    if (!READONLY) {
+      fs.mkdirSync(destDir, { recursive: true });
+      fs.writeFileSync(destino, contenido);
+    }
+  }
+
+  // Copias gestionadas antes que ya no tienen fuente (o ya no son válidas): se retiran.
+  let retiradas = 0;
+  for (const p of bloqueActual.prev) {
+    const abs = path.join(ROOT, p);
+    if (path.dirname(abs) !== destDir || nombres.has(path.basename(abs)) || !fs.existsSync(abs)) continue;
+    pendiente++;
+    retiradas++;
+    if (!READONLY) fs.unlinkSync(abs);
+  }
+
+  const sufijo = READONLY ? ' (pendiente)' : '';
+  console.log(`  ✅  ${agent.name}: ${copiadas} copiada(s), ${iguales} al día, ${retiradas} retirada(s) → ${agent.rules}/${sufijo}`);
+  ok++;
+}
+
+if (selected.length && escribirBloque(patrones)) console.log('  📝  .gitignore actualizado (# harness-kit:rules)');
+
+console.log('\n══════════════════════════════════════════════════');
+if (CHECK) {
+  if (pendiente || rechazadas) {
+    console.log(`  ❌  [RULES DESFASADAS] — ${pendiente} cambio(s) pendiente(s), ${rechazadas} norma(s) rechazada(s). Ejecuta: node scripts/harness-link-rules.cjs`);
+  } else console.log(`  ✅  [RULES OK] — ${validas.length} norma(s) al día${avisos ? ` (${avisos} aviso(s))` : ''}`);
+} else {
+  console.log(`  ${rechazadas ? '❌  [RULES PARCIAL]' : '✅  [RULES OK]'} — ${validas.length} norma(s) válida(s), ${rechazadas} rechazada(s), ${ok} destino(s)${avisos ? `, ${avisos} aviso(s)` : ''}`);
+}
+console.log('══════════════════════════════════════════════════\n');
+process.exit(rechazadas || (CHECK && pendiente) ? 1 : 0);

@@ -238,7 +238,7 @@ No lo copies a mano: `CLAUDE.md` (y `GEMINI.md` y demás ficheros de instruccion
 generan en la Sección 5 con `scripts/harness-merge-instructions.cjs`, a partir de
 `{KIT}/templates/CLAUDE.md.template`, sin pisar lo que el proyecto ya tenga.
 Aquí solo reúne los datos no derivables del proyecto (descripción breve en 1-2 líneas, stack conciso,
-restricciones propias del proyecto y notas de dominio; sin árbol de directorios ni duplicar los scripts
+restricciones propias del proyecto y notas de dominio, **clasificadas con la heurística de la Sección 6b**: solo lo universal (máx. 5 viñetas, aplicable a cualquier tarea) va al hueco `{{UNIVERSAL_RESTRICTIONS}}` de `CLAUDE.md`; lo que solo importa al tocar ciertas rutas se reserva para `.harness/path-rules/` (Sección 6b); sin árbol de directorios ni duplicar los scripts
 de `package.json`/`Makefile`, que viven en `.harness/context/techContext.md`) y, una vez creado en la Sección 5, rellena
 con ellos los huecos `{{...}}` que quedan FUERA de las marcas `<!-- harness-kit:ID -->`.
 
@@ -258,6 +258,7 @@ Copia `{KIT}/templates/harness-start.cjs.template` a `scripts/harness-start.cjs`
 Copia `{KIT}/templates/harness-finish.cjs.template` a `scripts/harness-finish.cjs` y sustituye `{{PROJECT_NAME}}` por el nombre real del proyecto.
 Copia `{KIT}/templates/harness-lib.cjs.template` a `scripts/harness-lib.cjs` (módulo común de `harness-start.cjs`, `harness-finish.cjs` e `init.cjs`).
 Copia `{KIT}/templates/harness-link-skills.cjs.template` a `scripts/harness-link-skills.cjs` (copiador de skills hacia el agente activo).
+Copia `{KIT}/templates/harness-link-rules.cjs.template` a `scripts/harness-link-rules.cjs` y sustituye `{{PROJECT_NAME}}` (copiador de normas por ruta `.harness/path-rules/` → carpeta `rules` de los agentes que la soportan; ver Sección 6b).
 Copia `{KIT}/templates/harness-merge-instructions.cjs.template` a `scripts/harness-merge-instructions.cjs`.
 Copia `{KIT}/templates/harness-agents.json` a `scripts/harness-agents.json` (matriz de agentes que leen los dos scripts anteriores — déjalo junto a ellos).
 Crea `.harness/kit-templates/` con **solo** estas plantillas **sin renderizar** (conserva intactos todos sus placeholders `{{PROJECT_NAME}}`, `{{CODE_GRAPH_ROUTING}}`, etc., porque `harness-merge-instructions.cjs --sync` las usa como fuente después de instalar y el kit externo no se queda en el proyecto): `AGENTS.md.template`, `AGENT_POINTER.md.template`, `CLAUDE.md.template`, `GEMINI.md.template` y `code-graph/engines.json`, más, para cada motor de `{KIT}/templates/code-graph/` (`codebase-memory`, `codegraph`, `none`), su `routing.md` y su `maintenance.md` (no sus `mcp.json`). Copia las rutas relativas tal cual desde `{KIT}/templates/`.
@@ -281,7 +282,7 @@ el paso 3.5.0 es obligatorio en todos los perfiles (con `Motor de código: none`
 #### 3.5.0 — Registrar el perfil
 
 Crea `.harness/PROFILE.md` copiando
-`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.6.0, fijo
+`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.8.0, fijo
 para esta versión del kit)**, perfil (DOC/MIXTO/CODE), conteo de ficheros de
 código, fecha, **motor de código** (`codebase-memory` | `codegraph` | `none`) con su selección
 (`usuario`/`auto`) y motivo, y si el MCP se instala o no y por qué.
@@ -335,6 +336,8 @@ c) Crea o **fusiona** `.mcp.json` en la raíz desde
    entrada conservando los servidores existentes** — nunca sobrescribas el
    fichero.
 
+   **Antigravity:** si está detectado (`.agents/` o `GEMINI.md`), escribe también la **misma entrada** en `.agents/mcp_config.json` (`{ "mcpServers": { … } }`, campos `command`/`args`/`env`), fusionando igual y validando el JSON. `init.cjs` acepta cualquiera de los dos ficheros.
+
    > ⚠️ Si usas ruta absoluta en Windows, **forward slashes obligatorios**.
    > Con backslashes el JSON es inválido (`\D`, `\c` no son escapes válidos)
    > y el servidor no arranca. Valida siempre:
@@ -368,6 +371,8 @@ c) Crea o **fusiona** `.mcp.json` en la raíz desde
    `args: ["serve", "--mcp"]`). Conserva los servidores existentes; nunca sobrescribas el fichero.
    Valídalo como en 3.5.2 c).
 
+   **Antigravity:** si está detectado (`.agents/` o `GEMINI.md`), escribe también la **misma entrada** en `.agents/mcp_config.json` (`{ "mcpServers": { … } }`, campos `command`/`args`/`env`), fusionando igual y validando el JSON. `init.cjs` acepta cualquiera de los dos ficheros.
+
 d) **Inicializa el índice UNA vez**, desde la raíz Git del proyecto (nunca en `$HOME` ni en
    carpetas temporales):
    ```bash
@@ -391,10 +396,11 @@ Crea las siguientes carpetas para la arquitectura Task-Driven:
 - `.harness/workspaces/` (Aquí se crearán las oficinas de trabajo temporal)
 - `.harness/logs/` (Aquí se guardarán las sesiones históricas)
 - `.harness/rules/` (Reglas por módulo del proyecto)
+- `.harness/path-rules/` (solo si la Sección 6b genera alguna norma por ruta; no la crees vacía)
 - `.harness/context/` (Memoria de sesión y contexto técnico del proyecto)
 - `.harness/skills/` (Fuente canónica en Git de todos los skills del arnés)
 
-Crea **también ahora** (antes de la Sección 5) la carpeta raíz del agente IA que está ejecutando esta instalación si aún no existe, según el campo `detect` de `scripts/harness-agents.json` (p. ej. `.claude/`, `.gemini/`, `.opencode/`, `.cursor/`, `.qwen/`, `.codex/`, `.kilocode/` o `.kimi-code/`). Así tanto la fusión de instrucciones (Sección 5) como la copia de skills (Sección 10) detectarán automáticamente tu agente de forma simétrica. **No crees `.agents/`** (el kit ya no usa esa carpeta). Si no sabes con certeza qué agente eres, no crees carpeta de agente y pásale `--agents=<tu-id>` si el usuario te lo indica.
+Crea **también ahora** (antes de la Sección 5) la carpeta raíz del agente IA que está ejecutando esta instalación si aún no existe, según el campo `detect` de `scripts/harness-agents.json` (p. ej. `.claude/`, `.agents/` (Google Antigravity), `.gemini/` (Gemini CLI heredado), `.opencode/`, `.cursor/`, `.qwen/`, `.codex/`, `.kilocode/` o `.kimi-code/`). Así tanto la fusión de instrucciones (Sección 5) como la copia de skills (Sección 10) detectarán automáticamente tu agente de forma simétrica. `.agents/` es la raíz de proyecto de Google Antigravity (`agy`): créala solo si **eres** Antigravity. Si no sabes con certeza qué agente eres, no crees carpeta de agente y pásale `--agents=<tu-id>` si el usuario te lo indica.
 
 ### 5. Documentación y Reglas Técnicas
 Genera `AGENTS.md` y los ficheros de instrucciones de cada agente detectado con el script de fusión
@@ -438,7 +444,35 @@ Para cada área identificada, crea el fichero de reglas en `.harness/rules/` (su
 - `.harness/rules/orchestrator.md` — siempre (usa `{KIT}/templates/agents/AGENT_00_ORCHESTRATOR.template.md`)
 - `.harness/rules/{modulo}.md` — uno por área (usa `{KIT}/templates/agents/AGENT_SPECIALIST.template.md`)
 - `.harness/rules/git-reviewer.md` — siempre (copia `{KIT}/rules-library/agent-git-reviewer.md`)
-Copia también las reglas técnicas relevantes del stack desde `{KIT}/rules-library/` a `.harness/rules/`.
+Copia también las reglas técnicas relevantes del stack desde `{KIT}/rules-library/` a `.harness/rules/`, **nunca tal cual**:
+- Sustituye la cabecera «Copiar a … y adaptar al proyecto» por una línea con el origen (`Adaptado de rules-library/<fichero> el <fecha>`).
+- Contrasta con el stack real (manifiesto, versiones, comandos y rutas existentes) y elimina o corrige lo que no aplique; no dejes ejemplos de otro stack ni versiones sin verificar.
+- Si una norma solo importa al tocar ciertas rutas, no la dejes aquí: es candidata a regla por ruta.
+- `git-reviewer.md` se copia con su regla de **no hacer `git push`**; no la elimines.
+
+### 6b. Normas por contexto (`.harness/path-rules/`)
+`.harness/rules/` define **roles y áreas** (se leen al actuar como orquestador/especialista). Las **normas por ruta** son otra cosa: reglas que solo importan al tocar ciertos ficheros y que Claude Code carga solo al leerlos o editarlos. Su fuente canónica es `.harness/path-rules/<tema>.md`; `scripts/harness-link-rules.cjs` las copia a `.claude/rules/` y genera `.harness/path-rules/INDEX.md` (el puntero que lee cualquier otro agente desde `AGENTS.md`).
+
+1. **Clasifica cada norma** que dio el usuario (cuestionario, niveles 2 y 5) con esta tabla:
+
+   | Pregunta sobre la norma | Destino |
+   |---|---|
+   | ¿Obliga a cualquier agente en cualquier tarea? | `AGENTS.md`/`CLAUDE.md` (máx. 5 viñetas) |
+   | ¿Solo importa al tocar ciertas rutas y el agente toca uno de esos ficheros **antes** de necesitarla? | `.harness/path-rules/<tema>.md` con `paths` |
+   | ¿Es un procedimiento de varios pasos que se inicia a propósito? | Skill (con `disable-model-invocation: true` si tiene efectos externos) |
+   | ¿Su incumplimiento pasa inadvertido o es irreversible? | Además, hook o permiso en `.claude/settings.json` |
+   | ¿Es detalle de consulta puntual? | `docs/AGENTS_REFERENCE.md` con disparador en `AGENTS.md` |
+   | ¿Viene de un plugin o de la configuración global del usuario? | Solo menciónala; no la copies |
+   | ¿Es preferencia personal de trabajo? | Memoria o configuración de usuario, no el repo |
+   | ¿Es particular de este proyecto y no se deduce del código? | Se queda aquí, en el sitio que diga esta tabla |
+
+   **Prueba de carga:** una norma que se dispara al **ejecutar** algo (publicar, liberar versión) no es una rule por ruta, porque nadie lee a tiempo un fichero coincidente; una norma que debe estar presente antes de que exista la carpeta tampoco.
+2. **Genera solo rules con `paths` verificados:** parte de `{KIT}/templates/path-rules/*.template.md` (`base-datos`, `acceso-permisos`, `integraciones-externas`, `tests`), sustituye todos los `{{...}}` con datos **contrastados con el código real** (comando de migraciones, nombres, rutas) y elimina las viñetas que no apliquen. Cada `paths` debe tener al menos una coincidencia real (`Glob`); sin coincidencias, no se genera. Evita globs amplios (`src/**`) cuando solo importan unos conectores. 3–6 viñetas imperativas, cada una con su origen.
+3. **No generes** reglas genéricas de stack sin adaptar, ni una rule sin `paths` (se cargaría siempre y no ahorra contexto), ni nada que dependa de normas globales del usuario.
+4. Ejecuta `node scripts/harness-link-rules.cjs --dry-run` y después sin `--dry-run`. El script rechaza ficheros sin `paths`, avisa de globs sin coincidencias, copia solo a los agentes con capacidad `rules` en `scripts/harness-agents.json` y registra las copias en `.gitignore` (`# harness-kit:rules`).
+5. Si no hay ninguna norma por ruta, omite este paso: no crees carpetas vacías.
+
+> La carga de una rule con `paths` está documentada para `Read`, `Write` y `Edit` sobre un fichero coincidente; **no** está documentada para `Glob`/`Grep`/MCP ni para crear un fichero nuevo. Por eso `AGENTS.md` incluye el disparador «lee `.harness/path-rules/INDEX.md`» para cualquier agente.
 
 ### 7. init.cjs
 Adapta `{KIT}/templates/init.cjs.template` al stack detectado (sustituyendo `{{PROJECT_NAME}}` y configurando el Bloque 4 del stack con comandos reales del proyecto) y crea `init.cjs` en la raíz. Usa siempre la extensión **`.cjs`** (compatible sin cambios tanto con CommonJS como con `"type": "module"` ESM).
@@ -495,12 +529,13 @@ Si algún dato de negocio o entorno no pudo determinarse ni fue respondido por e
 node scripts/harness-link-skills.cjs
 ```
 
-El script detecta los agentes presentes en el proyecto según `scripts/harness-agents.json`, **copia** (nunca crea symlinks ni junctions NTFS, y **no** usa `.agents/`) cada skill de `.harness/skills/` dentro de la carpeta nativa de cada agente detectado, y actualiza automáticamente el bloque `# harness-kit:skills` … `# harness-kit:skills end` en `.gitignore` para ignorar únicamente las copias gestionadas por el arnés sin ocultar skills propios que el proyecto ya tuviera en su agente:
+El script detecta los agentes presentes en el proyecto según `scripts/harness-agents.json`, **copia** (nunca crea symlinks ni junctions NTFS, y sin tratar `.agents/skills/` como obsoleta: es la carpeta nativa de Antigravity) cada skill de `.harness/skills/` dentro de la carpeta nativa de cada agente detectado, y actualiza automáticamente el bloque `# harness-kit:skills` … `# harness-kit:skills end` en `.gitignore` para ignorar únicamente las copias gestionadas por el arnés sin ocultar skills propios que el proyecto ya tuviera en su agente:
 
 | Agente | Skills copiados en (ignorados en Git) |
 |--------|---------------------------------------|
 | Claude Code | `.claude/skills/` |
-| Gemini CLI | `.gemini/skills/` |
+| Google Antigravity (`agy`) | `.agents/skills/` (rules en `.agents/rules/` con `trigger: glob`, hooks en `.agents/hooks.json`) |
+| Gemini CLI (heredado) | `.gemini/skills/` |
 | OpenCode | `.opencode/skills/` |
 | Cursor | `.cursor/skills/` |
 | Qwen Code | `.qwen/skills/` |
@@ -510,6 +545,8 @@ El script detecta los agentes presentes en el proyecto según `scripts/harness-a
 
 Opciones útiles: `--list` (qué se detecta), `--agents=cursor,qwen-code` (forzar), `--all`
 (todos), `--dry-run` (no escribe).
+
+Si generaste normas por ruta en la Sección 6b, ejecuta también `node scripts/harness-link-rules.cjs`.
 
 > Si en el futuro el usuario añade un nuevo agente IA al proyecto o edita un skill en `.harness/skills/`, basta con crear la carpeta raíz del agente (si es nuevo) y volver a ejecutar `harness-link-skills.cjs` y `harness-merge-instructions.cjs --sync`.
 
@@ -525,7 +562,7 @@ Opciones útiles: `--list` (qué se detecta), `--agents=cursor,qwen-code` (forza
 
 **Si el proyecto usa Gemini como IA principal o secundaria:**
 - `GEMINI.md` ya lo creó o fusionó la Sección 5. Si Gemini se añade después:
-  `node scripts/harness-merge-instructions.cjs --sync --agents=gemini-cli`
+  `node scripts/harness-merge-instructions.cjs --sync --agents=antigravity`
 - El protocolo universal sigue siendo `AGENTS.md` — `GEMINI.md` solo añade contexto Gemini-específico.
 
 **Cualquier otra IA:**
@@ -535,6 +572,13 @@ Opciones útiles: `--list` (qué se detecta), `--agents=cursor,qwen-code` (forza
   puntero a `AGENTS.md` entre marcas `harness-kit`.
 - Un agente que no esté en `scripts/harness-agents.json`: añade una entrada allí; el handshake
   sigue estando en `AGENTS.md` y es modelo-agnóstico.
+
+### 11b. Normas opcionales (preguntar; no se instalan por defecto)
+Pregunta al usuario cuáles quiere. **Solo instalas lo que acepte**; si rechaza una, no insistas ni la sustituyas por otra.
+
+1. **Sin coautoría ni atribución de IA en commits/PR.** Texto en `AGENTS.md`/`CLAUDE.md` (una viñeta universal) y, si el repo usa git, refuerzo con el hook versionado: copia `{KIT}/templates/optional/git-hooks/commit-msg` a `.githooks/commit-msg`, márcalo ejecutable (`git update-index --chmod=+x .githooks/commit-msg`) y **pide confirmación antes de** ejecutar `git config core.hooksPath .githooks` (cambia la configuración de git del repo y desactiva otros hooks de `.git/hooks`). El hook permite coautores humanos (`Co-authored-by: Nombre <correo>`) y rechaza los de IA.
+2. **Gestor de paquetes obligatorio** (p. ej. `pnpm`): solo si el usuario lo elige. Anótalo como restricción universal y, si quiere bloqueo, añade a `permissions.deny` de `.claude/settings.json` las órdenes del gestor descartado (p. ej. `Bash(npm *)`). En Antigravity no existe `permissions` de proyecto (`.agents/settings.json` no se usa): se aplica con `node scripts/harness-link-hooks.cjs --agents=antigravity --deny-cmd=npm,yarn` (hook `PreToolUse` sobre `run_command`). Si rechaza el cambio, continúa con el gestor que ya use el proyecto.
+3. **Skill de despliegue** (`/desplegar`): solo si el proyecto despliega o publica. Parte de `{KIT}/templates/optional/skills/desplegar/SKILL.md`, cópiala a `.harness/skills/desplegar/SKILL.md` sustituyendo **todos** los `{{...}}` con comandos reales del proyecto (nada específico de otro repo) y ejecuta `node scripts/harness-link-skills.cjs`. Conserva `disable-model-invocation: true`: solo la inicia el usuario.
 
 ### 12. Verificación integral del Harness (`node init.cjs`)
 
@@ -566,14 +610,14 @@ Si el proyecto ya tiene alguno de los ficheros de las listas de abajo, antes de 
    (si la carpeta existe, añade el sufijo `-2`, `-3`…) y escribe ahí un `MANIFIESTO.md` con la lista de rutas copiadas.
    Restaurar es copiar de vuelta desde esa carpeta.
 - **Modo actualización:** `scripts/harness-start.*`, `scripts/harness-finish.*`, `scripts/harness-lib.cjs`,
-  `scripts/harness-merge-instructions.*`, `scripts/harness-link-skills.*`, `scripts/harness-agents.json`, `init.js`,
+  `scripts/harness-merge-instructions.*`, `scripts/harness-link-skills.*`, `scripts/harness-link-rules.*`, `scripts/harness-agents.json`, `init.js`,
   `init.cjs`, `.harness/plans/_plantilla.md`, `.harness/context/plans-index.md`, `.harness/kit-templates/`,
   `.harness/STATE.md`, `.gitignore`.
 - **Instalación normal con ficheros previos:** lo anterior y además `.harness/PROFILE.md`, `.harness/rules/`,
   `.harness/skills/`, `.harness/plans/`, `.harness/instructions.lock.json`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`,
   `QWEN.md`, `.mcp.json`, `.claude/settings.json`, `init.sh` y, si existen, `scripts/index-code.*`,
   `docs/AGENTS_REFERENCE.md`, `docs/KNOWLEDGE_GRAPHS.md` y las carpetas de skills de agentes existentes
-  (p. ej. `.claude/skills`, `.gemini/skills`, o `.agents/skills` si existe de una instalación anterior).
+  (p. ej. `.claude/skills`, `.gemini/skills`, o `.agents/skills`, nativa de Antigravity).
 
 Con terreno virgen o con «nada que ajustar» no hay copia.
 
@@ -599,26 +643,26 @@ que lo impidan). 6. **`.gitignore`:** añade `.harness/backups/` (con git, en un
 ### Diagnóstico: rasgos que activan pasos
 | Rasgo | Se detecta | Paso |
 |---|---|---|
-| Ficheros del kit desactualizados | Falta o difiere de la plantilla (tras normalizar finales de línea y omitiendo las líneas que contienen `{{PROJECT_NAME}}` en la plantilla o su valor renderizado) alguno de `scripts/harness-start.cjs`, `harness-finish.cjs`, `harness-lib.cjs`, `harness-merge-instructions.cjs`, `harness-link-skills.cjs` (o siguen solo en extensión antigua `.js`); `.harness/kit-templates/` ausente o con otro contenido que la lista de la Fase C, paso 3; `.harness/plans/_plantilla.md` sin `## Tareas`; faltan `scripts/harness-agents.json` o `context/plans-index.md` | S1 |
+| Ficheros del kit desactualizados | Falta o difiere de la plantilla (tras normalizar finales de línea y omitiendo las líneas que contienen `{{PROJECT_NAME}}` en la plantilla o su valor renderizado) alguno de `scripts/harness-start.cjs`, `harness-finish.cjs`, `harness-lib.cjs`, `harness-merge-instructions.cjs`, `harness-link-skills.cjs`, `harness-link-rules.cjs` (o siguen solo en extensión antigua `.js`); `.harness/kit-templates/` ausente o con otro contenido que la lista de la Fase C, paso 3; `.harness/plans/_plantilla.md` sin `## Tareas`; faltan `scripts/harness-agents.json` o `context/plans-index.md` | S1 |
 | Hook o permisos de `.claude/settings.json` que ejecutan `init.js` (o sin `SessionStart` de `init.cjs`), o `AGENTS.md`/`CLAUDE.md` que mandan ejecutar `init.js`/`harness-*.js` | S1 o S2 aplicados (o scripts ya en `.cjs`) y `init.js` ya no existe, o el hook apunta a un fichero ausente | S2b |
 | `init` sin stub | `init.js` o `init.cjs` sin las marcas `harness-kit:coherencia` | S2 |
 | Workspaces sin marca o marca sin carpeta | **Solo si S1 o S2 están activos:** carpeta en `workspaces/` con línea `[ ]`, sin línea, `[x]`/`[-]` o con ID distinto; línea `[~]` sin carpeta | S3 |
 
-S4 no es un rasgo: se ejecuta siempre al final y solo informa. **Se informan sin actuar:** planes fuera de `.harness/plans/`, backlog sin el
+S4 no es un rasgo: se ejecuta siempre al final y solo informa. **Se informan sin actuar (normas por contexto, V14):** (a) restricciones o notas de dominio en `CLAUDE.md`/`AGENTS.md` que parezcan depender de unas rutas concretas (candidatas a `.harness/path-rules/`, Sección 6b), proponiendo para cada una destino y `paths` verificados con `Glob`; (b) ficheros de `.harness/rules/` que conserven la cabecera «Copiar a … y adaptar»; (c) `.harness/rules/git-reviewer.md` que ordene `git push`; (d) en `.claude/settings.json`, un `matcher` de la barrera sin `PowerShell`, o `git add`/`git commit`/`node scripts/*` en `permissions.allow` (propón la lista actual de la plantilla; `node scripts/harness-link-hooks.cjs` ya actualiza por sí solo el `matcher` que instaló el kit); (e) rules de `.claude/rules/` sin `paths` (se cargan siempre; compáralas con `node init.cjs --budget`). **Nunca reescribes prosa del proyecto**: solo lista y propone, y cada cambio lo aprueba el usuario. **También se informan sin actuar:** planes fuera de `.harness/plans/`, backlog sin el
 formato del esqueleto o `feature_backlog.json`, restos del modelo anterior (`.harness/tasks/`, scripts antiguos,
-`progress_log.txt`, `.agents/skills` de versiones previas), `docs/KNOWLEDGE_GRAPHS.md` de una versión anterior (el kit ya no lo instala: propón quitarlo o conservarlo; nunca lo borres sin confirmación), líneas de `STATE.md` sin `ID:`, y `harness-agents.json`, `plans-index.md` y
+`progress_log.txt`, `.agents/skills` heredado: si no usas Antigravity), `docs/KNOWLEDGE_GRAPHS.md` de una versión anterior (el kit ya no lo instala: propón quitarlo o conservarlo; nunca lo borres sin confirmación), líneas de `STATE.md` sin `ID:`, y `harness-agents.json`, `plans-index.md` y
 `_plantilla.md` que difieran de la plantilla.
 
 ### Pasos
 - **S1 Ficheros del kit** (precondición: `{KIT}` legible). Desde `{KIT}/templates/` al proyecto:
   `harness-start.cjs.template` → `scripts/harness-start.cjs`; `harness-finish.cjs.template` → `scripts/harness-finish.cjs`;
   `harness-lib.cjs.template` → `scripts/harness-lib.cjs`; `harness-merge-instructions.cjs.template` →
-  `scripts/harness-merge-instructions.cjs`; `harness-link-skills.cjs.template` → `scripts/harness-link-skills.cjs`; `harness-guard-env.cjs.template` → `scripts/harness-guard-env.cjs`; `harness-link-hooks.cjs.template` → `scripts/harness-link-hooks.cjs`;
+  `scripts/harness-merge-instructions.cjs`; `harness-link-skills.cjs.template` → `scripts/harness-link-skills.cjs`; `harness-link-rules.cjs.template` → `scripts/harness-link-rules.cjs`; `harness-guard-env.cjs.template` → `scripts/harness-guard-env.cjs`; `harness-link-hooks.cjs.template` → `scripts/harness-link-hooks.cjs`;
   `plans/plan.md.template` → `.harness/plans/_plantilla.md`; la lista de la Fase C, paso 3 (**sin renderizar** placeholders) → `.harness/kit-templates/`.
   Renderiza `{{PROJECT_NAME}}` con el nombre del proyecto en `harness-start.cjs` y `harness-finish.cjs`. Se
   **sustituyen** si difieren (la copia previa los cubre); si existían los equivalentes antiguos `scripts/harness-*.js`, elimínalos tras instalar los `.cjs` (ya quedaron respaldados en `.harness/backups/`). **Solo se instalan si faltan** `harness-agents.json` →
   `scripts/harness-agents.json` y `context/plans-index.md.template` → `.harness/context/plans-index.md`; si existen y
-  difieren, se listan. Si el proyecto tiene skills heredados en `.agents/skills/` (versiones antiguas del kit), primero `node scripts/harness-link-skills.cjs --migrar-agents --dry-run` y, con la aprobación del usuario, sin `--dry-run`: copia a `.harness/skills/` lo que falte, **sin sobrescribir ni borrar** (los conflictos de contenido y los symlinks se listan para decidir a mano). Después, ejecuta `node scripts/harness-link-skills.cjs` para actualizar las copias del agente activo y el bloque `# harness-kit:skills` de `.gitignore`.
+  difieren, se listan. Si el proyecto tiene skills propios o heredados en `.agents/skills/` (versiones antiguas del kit o Antigravity), primero `node scripts/harness-link-skills.cjs --migrar-agents --dry-run` y, con la aprobación del usuario, sin `--dry-run`: copia a `.harness/skills/` lo que falte, **sin sobrescribir ni borrar** (los conflictos de contenido y los symlinks se listan para decidir a mano). Después, ejecuta `node scripts/harness-link-skills.cjs` para actualizar las copias del agente activo y el bloque `# harness-kit:skills` de `.gitignore`.
 - **S2 Stub de coherencia** (precondición: S1 hecho). Inserta el stub (el bloque entre `// harness-kit:coherencia` y
   `// harness-kit:coherencia end` de `{KIT}/templates/init.cjs.template`) en `init.cjs` (o `init.js` si el proyecto aún conserva ese nombre en CommonJS; en ESM renómbralo a `init.cjs` con confirmación), justo después del
   cierre del `if (fs.existsSync(statePath))` del bloque 1. Si el `init` no define `check` ni `path`, o no tiene ese

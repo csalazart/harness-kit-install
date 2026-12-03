@@ -156,6 +156,7 @@ Los skills son instrucciones autocontenidas cuya fuente canónica vive en `.harn
 | `.harness/context/` | Memoria de sesión y contexto técnico (`activeContext`, `progress`, `systemPatterns`, `techContext`) | `harness-start.cjs` / `harness-finish.cjs` / Orquestador |
 | `.harness/skills/` | Fuente canónica de habilidades (`load-memory`, `update-memory`; se copian al agente con `harness-link-skills.cjs`) | Kit (no modificar) |
 | `.harness/rules/` | Reglas operativas por rol y área (`orchestrator.md`, `<área>.md`, `git-reviewer.md`) | Orquestador al inicializar |
+| `.harness/path-rules/` | Normas por ruta con frontmatter `paths` (fuente canónica; `INDEX.md` generado; se copian a `.claude/rules/` con `harness-link-rules.cjs`) | Orquestador / equipo |
 | `.harness/workspaces/` | Oficina temporal de tareas activas (`orden.md`, `session.md`) | `harness-start.cjs` / Especialistas |
 | `.harness/logs/` | Histórico de sesiones cerradas, planes cerrados y `SUMMARY.md` | `harness-finish.cjs` / Orquestador |
 

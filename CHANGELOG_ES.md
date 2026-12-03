@@ -32,7 +32,40 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 > Por tanto un "upgrade v3→v4" es un "upgrade 1.3→1.4". Los ficheros conservan la
 > etiqueta corta para no romper enlaces ni proyectos ya instalados.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-03
+
+### Añadido
+- Agente Google Antigravity (`agy`) en `harness-agents.json`: skills en `.agents/skills/`, normas por ruta en `.agents/rules/` (`trigger: glob` + `globs`, convertidas desde `.harness/path-rules/` con `rulesFormat: antigravity-glob`) y barrera de `.env` en `.agents/hooks.json` (`agy-hooks-json`).
+- Hook `SessionStart` de Antigravity (`node ../init.cjs --agy-hook`, una línea JSON `injectSteps` por stdout) y `--deny-cmd=npm,yarn` opcional en `harness-guard-env.cjs` / `harness-link-hooks.cjs` (paridad con `permissions.deny`). Nunca se escribe `.agents/settings.json` ni permisos: Antigravity los ignora por diseño.
+- `init.cjs` acepta la entrada MCP del motor de código en `.agents/mcp_config.json` además de `.mcp.json`; `01_init` escribe ambos si detecta Antigravity.
+- `harness-guard-env.cjs` responde a Antigravity (payload `toolCall`) con exit 0 y `{"decision":"deny"|"allow"}` por stdout; Claude Code/Qwen/OpenCode siguen con exit 2.
+
+### Cambiado
+- `gemini-cli` pasa a heredado y solo se detecta por `.gemini/` (ya no por `GEMINI.md`).
+- `.agents/` deja de considerarse obsoleta: es la raíz nativa de Antigravity. `--migrar-agents` sigue copiando solo lo que falta.
+- `--budget` clasifica como condicionales las rules con `trigger: glob|model_decision|manual`.
+
+### Sin verificar
+- La documentación de Antigravity no indica el directorio de trabajo de los hooks; `node ../scripts/harness-guard-env.cjs` asume `.agents/`.
+
+## [1.7.0] - 2026-12-02
+
+### Añadido
+- Normas por ruta (`PLAN_V14_RULES_POR_CONTEXTO.md`): fuente canónica `.harness/path-rules/<tema>.md` (frontmatter `paths` obligatorio), `scripts/harness-link-rules.cjs` (copia a `.claude/rules/` para los agentes con la nueva capacidad `rules` de `harness-agents.json`, rechaza ficheros sin `paths`, avisa de globs sin coincidencias, genera `INDEX.md` y un bloque `# harness-kit:rules` en `.gitignore`, `--check`/`--dry-run`/`--list`), plantillas en `templates/path-rules/` y un §6b nuevo en `01_init.md` con la tabla de clasificación y la prueba de carga. `AGENTS.md` recibe una fila de disparador hacia `INDEX.md`.
+- `init.cjs --budget` cuenta los ficheros de `.claude/rules/` sin `paths` (siempre cargados) y lista aparte los condicionales.
+- El modo actualización diagnostica y propone (nunca reescribe prosa del proyecto): restricciones movibles, reglas sin adaptar, `git push` en el revisor, matcher y permisos.
+- Guía: prueba de carga (§5.4b) y hooks y permisos (§12).
+- Normas opcionales en la instalación (se preguntan, nunca por defecto; `01_init.md` §11b): `templates/optional/skills/desplegar/SKILL.md` (skill de despliegue que solo inicia el usuario, con `disable-model-invocation: true`, sin push) y `templates/optional/git-hooks/commit-msg` (rechaza coautoría o atribución de IA, permite coautores humanos; se activa con `core.hooksPath` tras confirmación).
+
+### Cambiado
+- `CLAUDE.md.template`: `{{PROJECT_SPECIFIC_RESTRICTIONS}}` → `{{UNIVERSAL_RESTRICTIONS}}` (máx. 5, solo universales) más un puntero a las normas por ruta; las notas de dominio apuntan a `.harness/context/`.
+- **Permisos (cambio de comportamiento en proyectos nuevos):** `settings.json.template` ya no aprueba solo `git add *`, `git commit -m *`, `node init.js*` ni `node scripts/*` (ahora `node scripts/harness-*`); el matcher de la barrera de `.env` incluye `PowerShell`. `harness-link-hooks` actualiza el matcher que instaló una versión anterior del kit y respeta uno personalizado.
+- Los ficheros de `rules-library/` ya no se copian tal cual: `01_init.md` §6 exige sustituir la cabecera «Copiar y adaptar» y contrastar con el stack real.
+
+### Corregido
+- La regla `agent-git-reviewer` ya no ordena `git push`; publicar lo decide el usuario.
+- Bloque de mantenimiento de `codegraph`: `codegraph sync -q .` es el comando principal; `scripts/index-code.*` solo se citan si el proyecto los instaló.
+- `doc-code-audit` (plantilla): `allowed-tools` incluye ahora las herramientas del motor de código (`Bash(codegraph *)`, `mcp__codegraph__codegraph_explore` y las de `codebase-memory-mcp`); antes, con `context: fork`, el subagente no podía invocarlas. Detectado al migrar atalaya-defi.
 
 ## [1.6.0] - 2026-12-01
 

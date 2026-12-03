@@ -30,7 +30,8 @@ Necesito añadir un nuevo agente especializado al proyecto.
    - Añadir el nuevo agente al mapa de agentes
    - Añadir las rutas de routing relevantes
    - Actualizar el grafo de dependencias
-5. Copiar las reglas técnicas relevantes desde {KIT}/rules-library/ a .harness/rules/
+5. Copiar las reglas técnicas relevantes desde {KIT}/rules-library/ a .harness/rules/ (adaptadas al stack real, no tal cual).
+   Evaluar además si el área necesita una **norma por ruta** (`.harness/path-rules/<tema>.md` con `paths` verificados; heurística en la Sección 6b de `01_init.md`) y, si se crea, ejecutar `node scripts/harness-link-rules.cjs`.
 6. Añadir las tareas del nuevo agente en .harness/STATE.md (sección Backlog de Tareas)
 7. Hacer commit con el mensaje: "agente: añadir AGENT_{N} — {area}"
 

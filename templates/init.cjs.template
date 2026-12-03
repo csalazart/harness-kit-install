@@ -3,13 +3,18 @@
  * init.cjs — Verificación de Salud del Entorno y Harness
  * Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
  *
- * USO: node init.cjs [--budget]
+ * USO: node init.cjs [--budget] [--agy-hook]
+ *   --agy-hook: modo hook SessionStart de Google Antigravity; no imprime el informe y responde con
+ *               una sola línea JSON {"injectSteps":[…]} por stdout y exit 0 (contrato de agy).
  * Devuelve exit 0 si todo OK, exit 1 si hay errores.
  */
 
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
+
+const AGY_HOOK = process.argv.includes('--agy-hook');
+if (AGY_HOOK) console.log = () => {}; // el informe en texto rompería el parser JSON de agy
 
 let pass = 0;
 let fail = 0;
@@ -35,7 +40,7 @@ function check(desc, isOk, errorMsg = "") {
 
 function runCommand(desc, cmd) {
   try {
-    execSync(cmd, { stdio: 'ignore' });
+    execSync(cmd, { cwd: __dirname, stdio: 'ignore' });
     check(desc, true);
   } catch (err) {
     check(desc, false, `Fallo al ejecutar: ${cmd}`);
@@ -92,7 +97,7 @@ const linkScript = fs.existsSync(path.join(__dirname, 'scripts', 'harness-link-s
   : 'scripts/harness-link-skills.js';
 let agentDirs = [
   { name: 'Claude Code', relSkills: '.claude/skills', skillsPath: path.join(__dirname, '.claude', 'skills'), detect: ['.claude'] },
-  { name: 'Gemini',      relSkills: '.gemini/skills', skillsPath: path.join(__dirname, '.gemini', 'skills'), detect: ['.gemini'] },
+  { name: 'Antigravity', relSkills: '.agents/skills', skillsPath: path.join(__dirname, '.agents', 'skills'), detect: ['.agents', 'GEMINI.md'] },
 ];
 try {
   const matrix = JSON.parse(fs.readFileSync(path.join(__dirname, 'scripts', 'harness-agents.json'), 'utf8'));
@@ -177,21 +182,23 @@ const eng = ENGINES[engine];
 if (engine === 'none') {
   console.log('  ℹ️   Motor de código: ninguno (opcional) — se busca con Grep/Glob/Read');
 } else if (eng) {
-  const mcpPath = path.join(__dirname, '.mcp.json');
+  // .mcp.json (Claude Code y compatibles) o .agents/mcp_config.json (Google Antigravity): basta uno.
   let hasMcp = false;
-  if (fs.existsSync(mcpPath)) {
+  for (const rel of ['.mcp.json', '.agents/mcp_config.json']) {
+    const mcpPath = path.join(__dirname, ...rel.split('/'));
+    if (!fs.existsSync(mcpPath)) continue;
     try {
       const cfg = JSON.parse(fs.readFileSync(mcpPath, 'utf8'));
-      hasMcp = !!(cfg.mcpServers && cfg.mcpServers[eng.key]);
+      if (cfg.mcpServers && cfg.mcpServers[eng.key]) hasMcp = true;
     } catch (e) {
-      console.log('  ⚠️   .mcp.json existe pero NO es JSON válido: ' + e.message);
+      console.log('  ⚠️   ' + rel + ' existe pero NO es JSON válido: ' + e.message);
       console.log('       (causa habitual en Windows: backslashes sin escapar en "command")');
     }
   }
   const perfilTxt = profile ? `perfil ${profile}` : 'motor activo';
-  check(`${eng.label} declarado en .mcp.json (${perfilTxt})`,
+  check(`${eng.label} declarado en .mcp.json o .agents/mcp_config.json (${perfilTxt})`,
     hasMcp,
-    `PROFILE.md declara Motor de código: ${engine}. Regístralo en .mcp.json o cambia Motor de código a none. Ver ${eng.hint}.`
+    `PROFILE.md declara Motor de código: ${engine}. Regístralo en .mcp.json (y .agents/mcp_config.json si usas Antigravity) o cambia Motor de código a none. Ver ${eng.hint}.`
   );
   if (engine === 'codegraph') {
     if (fs.existsSync(path.join(__dirname, '.codegraph'))) {
@@ -258,6 +265,14 @@ check("Stack técnico pendiente de configurar por el Orquestador", true);
 // ══════════════════════════════════════════════════════
 // RESULTADO FINAL
 // ══════════════════════════════════════════════════════
+if (AGY_HOOK) {
+  const msg = fail === 0
+    ? `[HARNESS OK] — ${pass} verificaciones pasadas en ${PROJECT_NAME}.`
+    : `[HARNESS FAIL] — ${fail} fallo(s) en ${PROJECT_NAME}: ${errors.join('; ')}. No continúes hasta resolverlos (node init.cjs).`;
+  process.stdout.write(JSON.stringify({ injectSteps: [{ systemMessage: { systemMessage: msg } }] }) + '\n');
+  process.exitCode = 0;
+  return;
+}
 console.log("\n══════════════════════════════════════════════════");
 if (fail === 0) {
   console.log(`  ✅  [HARNESS OK] — ${pass} verificaciones pasadas`);

@@ -4,3 +4,6 @@
 # sea cual sea la configuración de git/editor de quien commitee.
 *.sh text eol=lf
 *.sh.template text eol=lf
+
+# El hook commit-msg opcional del kit se copia a .githooks/ y lo ejecuta sh: un CRLF lo rompe.
+templates/optional/git-hooks/* text eol=lf

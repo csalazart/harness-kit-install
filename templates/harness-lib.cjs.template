@@ -268,6 +268,40 @@ function descubrirEntradasContexto(raiz) {
   return res;
 }
 
+// Rules por ruta de los agentes (carpeta "rules" de harness-agents.json, p. ej. .claude/rules/):
+// sin `paths` en el frontmatter se cargan SIEMPRE (cuentan al presupuesto); con `paths` solo al tocar esas rutas.
+function descubrirReglasPorRuta(raiz, realRaiz) {
+  const carpetas = new Set(['.claude/rules']);
+  try {
+    const matrix = JSON.parse(fs.readFileSync(path.join(raiz, 'scripts', 'harness-agents.json'), 'utf8'));
+    for (const a of (matrix && matrix.agents) || []) {
+      if (a && typeof a.rules === 'string' && a.rules.trim()) carpetas.add(a.rules.trim().replace(/\\/g, '/'));
+    }
+  } catch { /* matriz ausente o ilegible: solo .claude/rules */ }
+  const siempre = [], condicionales = [];
+  for (const carpeta of carpetas) {
+    (function walk(dir) {
+      let ents;
+      try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+      for (const e of ents) {
+        const abs = path.join(dir, e.name);
+        if (e.isDirectory()) { walk(abs); continue; }
+        if (!e.name.endsWith('.md')) continue;
+        let real;
+        try { real = fs.realpathSync(abs); } catch { continue; }
+        if (!(real === realRaiz || real.startsWith(realRaiz + path.sep))) continue;
+        const lf = fs.readFileSync(real, 'utf8').replace(/\r\n/g, '\n');
+        const fm = lf.startsWith('---\n') ? lf.slice(4, Math.max(lf.indexOf('\n---', 4), 4)) : '';
+        const bytes = Buffer.byteLength(lf, 'utf8');
+        const item = { rel: path.relative(raiz, abs).split(path.sep).join('/'), bytes, tokens: Math.ceil(bytes / 4) };
+        const esCondicional = /^paths\s*:/m.test(fm) || /^trigger\s*:\s*["']?(glob|model_decision|manual)\b/m.test(fm);
+        (esCondicional ? condicionales : siempre).push(item);
+      }
+    })(path.join(raiz, carpeta));
+  }
+  return { siempre, condicionales };
+}
+
 function medirPresupuestoContexto(raiz, { detalle = false } = {}) {
   let realRaiz;
   try { realRaiz = fs.realpathSync(raiz); } catch { return { umbral: UMBRAL_TOKENS_CONTEXTO, entradas: [] }; }
@@ -308,7 +342,24 @@ function medirPresupuestoContexto(raiz, { detalle = false } = {}) {
     entradas.push({ archivo: item.rel, importados, bytes, tokens, secciones });
   }
 
+  const reglas = descubrirReglasPorRuta(raiz, realRaiz);
+  if (reglas.siempre.length > 0) {
+    const bytes = reglas.siempre.reduce((a, r) => a + r.bytes, 0);
+    entradas.push({
+      archivo: 'rules sin paths (siempre cargadas)', importados: [], bytes, tokens: Math.ceil(bytes / 4),
+      secciones: reglas.siempre.map(r => ({ nombre: r.rel, bytes: r.bytes, tokens: r.tokens })).sort((a, b) => b.bytes - a.bytes),
+    });
+  }
+
   if (detalle) {
+    if (reglas.condicionales.length > 0) {
+      const tot = reglas.condicionales.reduce((a, r) => a + r.tokens, 0);
+      console.log(`  📂  Rules por ruta (condicionales, NO suman al presupuesto; ≈${tot} tokens si se cargaran todas):`);
+      for (const r of reglas.condicionales) console.log(`      • ${r.rel}: ${r.bytes} B · ≈${r.tokens} tokens`);
+    }
+    if (reglas.siempre.length > 0) {
+      console.log('  ⚠️   Rules sin `paths` en el frontmatter: se cargan siempre. Añade `paths` o muévelas a AGENTS.md/CLAUDE.md.');
+    }
     if (entradas.length > 0) {
       console.log(`  📊  Presupuesto de contexto (umbral orientativo: ${UMBRAL_TOKENS_CONTEXTO} tokens):`);
       for (const e of entradas) {
@@ -329,7 +380,7 @@ function medirPresupuestoContexto(raiz, { detalle = false } = {}) {
     }
   }
 
-  return { umbral: UMBRAL_TOKENS_CONTEXTO, entradas };
+  return { umbral: UMBRAL_TOKENS_CONTEXTO, entradas, reglas };
 }
 
 module.exports = {

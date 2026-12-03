@@ -1,6 +1,6 @@
 # Harness Engineering Kit
 > Kit reutilizable para aplicar la metodología de Arnés de Ingeniería a cualquier proyecto de software.
-> Versión: 1.6.0 | Actualizado: 2026-12-01 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.8.0 | Actualizado: 2026-12-03 | [Historial de cambios](CHANGELOG_ES.md)
 
 > **Etiquetas de versión:** las etiquetas cortas que se usan en todo el kit (`v2`, `v3`,
 > `v4`, p. ej. en `prompts/07_upgrade_v3_to_v4.md`) son la misma numeración que la
@@ -91,6 +91,8 @@ harness-kit-install/
 │   ├── harness-finish.cjs.template        ← Archiva y cierra un workspace
 │   ├── harness-lib.cjs.template           ← Lógica común de start, finish, coherencia y presupuesto de contexto (se instala como scripts/harness-lib.cjs; el proyecto instalado también recibe .harness/kit-templates/ y un .harness/backups/ ignorado por git)
 │   ├── harness-link-skills.cjs.template   ← Copia .harness/skills/ en cada agente detectado (.claude, .gemini, .opencode, .cursor, .qwen, .codex, .kilocode, .kimi-code) y registra las copias en .gitignore
+│   ├── harness-link-rules.cjs.template    ← Copia las normas por ruta de .harness/path-rules/ a los agentes que las soportan (.claude/rules/) y genera INDEX.md
+│   ├── path-rules/                        ← Plantillas de normas por ruta (base de datos, acceso, integraciones externas, tests)
 │   ├── harness-merge-instructions.cjs.template ← Fusiona las secciones del kit (y retira bloques obsoletos intactos) en AGENTS.md / CLAUDE.md / GEMINI.md / … con marcas <!-- harness-kit:ID -->, sin pisar lo del proyecto
 │   ├── harness-agents.json                ← Matriz de agentes (rutas, detección, ficheros de instrucciones) que leen ambos scripts
 │   ├── AGENT_POINTER.md.template          ← Fichero "lee AGENTS.md primero" para agentes con fichero propio (QWEN.md…)
@@ -165,7 +167,7 @@ harness-kit-install/
 
 Diseñado para funcionar con:
 - **Claude Code** (CLI de Anthropic) — uso principal
-- **Gemini CLI**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
+- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
   los skills canónicos de `.harness/skills/` se copian en la carpeta nativa de cada agente detectado (quedando ignorados allí en Git) y los ficheros de instrucciones se
   fusionan con marcas `<!-- harness-kit:ID -->` (matriz de agentes: `templates/harness-agents.json`)
 - **Cualquier LLM** con acceso a ficheros — usando los prompts manualmente

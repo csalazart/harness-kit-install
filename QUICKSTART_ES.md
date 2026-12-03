@@ -36,6 +36,7 @@ scripts/
 ├── harness-start.cjs              ← crea un workspace de tarea
 ├── harness-finish.cjs             ← archiva y cierra un workspace
 ├── harness-link-skills.cjs        ← copia .harness/skills/ al agente activo y actualiza .gitignore
+├── harness-link-rules.cjs         ← copia las normas por ruta (.harness/path-rules/) a .claude/rules/ y genera INDEX.md
 ├── harness-merge-instructions.cjs ← fusiona AGENTS.md/CLAUDE.md/… con marcas
 └── harness-lib.cjs                ← lógica común de start, finish, coherencia y presupuesto de contexto
 .harness/

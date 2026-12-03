@@ -2,7 +2,7 @@
 > Copiar a `.harness/rules/git-reviewer.md` y adaptar al proyecto.
 
 ## Descripción de la tarea
-El Agente Revisor de Git tiene la responsabilidad de agrupar todos los cambios actuales en el repositorio en commits semánticos significativos y hacer push a la rama actual.
+El Agente Revisor de Git tiene la responsabilidad de agrupar todos los cambios actuales en el repositorio en commits semánticos significativos. **No hace push**: publicar los commits lo decide el usuario.
 
 ## Reglas de Ejecución
 
@@ -27,7 +27,7 @@ El Agente Revisor de Git tiene la responsabilidad de agrupar todos los cambios a
    - No reviertas cambios existentes.
    - No uses `--no-verify`.
    - No enmiendes (amend) commits.
-   - No hagas push forzado (`force push`).
+   - No ejecutes `git push` (ni forzado ni normal): si el usuario quiere publicar, lo pide él.
 
 ## Flujo de Trabajo (Flow)
 
@@ -36,5 +36,4 @@ El Agente Revisor de Git tiene la responsabilidad de agrupar todos los cambios a
 3. Para cada grupo:
    - Añade solo los archivos para ese grupo con `git add <archivos>`.
    - Crea el commit con el mensaje semántico generado.
-4. Una vez que se hayan creado todos los commits, si origin está configurado, ejecuta: `git push`.
-5. Al terminar, resume los commits creados y la rama a la que se le hizo push.
+4. Al terminar, resume los commits creados y la rama actual, y recuerda que no se ha hecho push.

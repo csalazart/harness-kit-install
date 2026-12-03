@@ -27,10 +27,14 @@
 
 > Comandos de desarrollo, build y tests: ver manifiesto del proyecto (`package.json` / `Makefile`) o `.harness/context/techContext.md`.
 
-## Restricciones — Lo que NUNCA debes hacer
+## Restricciones universales (máx. 5; solo lo que aplica a CUALQUIER tarea)
 
-- {{PROJECT_SPECIFIC_RESTRICTIONS}}
+- {{UNIVERSAL_RESTRICTIONS}}
 
-## Notas del dominio
+## Normas por área
 
-{{DOMAIN_NOTES}}
+Las normas que solo importan al tocar ciertas rutas viven en `.harness/path-rules/` (índice: `.harness/path-rules/INDEX.md`; Claude Code las carga al leer o editar ficheros coincidentes). No las copies aquí.
+
+## Dominio
+
+Detalle de dominio y decisiones: `.harness/context/` y `.harness/llm-wiki/` (consulta puntual). {{DOMAIN_NOTES}}
