@@ -294,7 +294,8 @@ function descubrirReglasPorRuta(raiz, realRaiz) {
         const fm = lf.startsWith('---\n') ? lf.slice(4, Math.max(lf.indexOf('\n---', 4), 4)) : '';
         const bytes = Buffer.byteLength(lf, 'utf8');
         const item = { rel: path.relative(raiz, abs).split(path.sep).join('/'), bytes, tokens: Math.ceil(bytes / 4) };
-        (/^paths\s*:/m.test(fm) ? condicionales : siempre).push(item);
+        const esCondicional = /^paths\s*:/m.test(fm) || /^trigger\s*:\s*["']?(glob|model_decision|manual)\b/m.test(fm);
+        (esCondicional ? condicionales : siempre).push(item);
       }
     })(path.join(raiz, carpeta));
   }

@@ -16,8 +16,8 @@
  *   - .harness/path-rules/<tema>.md es la fuente canónica versionada en Git. Cada fichero DEBE llevar
  *     frontmatter con `paths:` (lista de globs). Una norma sin `paths` se rechaza: se cargaría siempre
  *     y no ahorraría contexto (debe ir en AGENTS.md/CLAUDE.md o en docs/AGENTS_REFERENCE.md).
- *   - Solo los agentes con campo "rules" en scripts/harness-agents.json reciben copia (hoy: Claude Code,
- *     en .claude/rules/). El resto se guía por el índice .harness/path-rules/INDEX.md, enlazado en AGENTS.md.
+ *   - Solo los agentes con campo "rules" en scripts/harness-agents.json reciben copia (Claude Code en
+ *     .claude/rules/ con `paths`; Antigravity en .agents/rules/ con `trigger: glob` + `globs`). El resto se guía por el índice .harness/path-rules/INDEX.md, enlazado en AGENTS.md.
  *   - Las copias se registran en .gitignore entre marcas `# harness-kit:rules`; las rules propias del
  *     proyecto en la carpeta destino no se tocan.
  *   - Un glob sin ninguna coincidencia en el repositorio se avisa (la norma no se cargaría nunca).
@@ -136,6 +136,16 @@ function ficherosDelRepo() {
 }
 const coincidencias = glob => { const re = globARegex(glob); return ficherosDelRepo().filter(f => re.test(f)).length; };
 
+/** Texto que se escribe en la carpeta del agente según su `rulesFormat` (sin campo = copia literal, `paths`). */
+function renderizar(agent, r) {
+  if (agent.rulesFormat !== 'antigravity-glob') return r.texto;
+  const t = norm(r.texto);
+  const cuerpo = t.startsWith('---\n') ? t.slice(t.indexOf('\n---', 4) + 4).replace(/^\n+/, '') : t;
+  const titulo = (cuerpo.match(/^#\s+(.+)$/m) || [])[1] || r.nombre.replace(/\.md$/, '');
+  const q = x => JSON.stringify(String(x));
+  return ['---', 'trigger: glob', 'description: ' + q(titulo.trim()), 'globs: ' + q(r.paths.join(', ')), '---', '', cuerpo].join('\n');
+}
+
 // ── Lectura de la fuente ─────────────────────────────────────
 console.log('\n══════════════════════════════════════════════════');
 console.log(`  HARNESS LINK RULES — ${PROJECT}${DRY ? '  (dry-run)' : CHECK ? '  (check)' : ''}`);
@@ -183,7 +193,7 @@ function construirIndice() {
     '',
     '> Generado por `node scripts/harness-link-rules.cjs`. No lo edites a mano.',
     '> Antes de modificar ficheros que coincidan con un patrón, lee la norma indicada.',
-    '> Claude Code las carga solo al leer/editar ficheros coincidentes; el resto de agentes debe leerlas con este índice.',
+    '> Claude Code y Antigravity las cargan al tocar ficheros coincidentes; el resto de agentes debe leerlas con este índice.',
     '',
     '| Cuando tocas… | Lee |',
     '|---|---|',
@@ -259,13 +269,14 @@ for (const agent of selected) {
   for (const r of validas) {
     const destino = path.join(destDir, r.nombre);
     const existente = fs.existsSync(destino) ? norm(fs.readFileSync(destino, 'utf8')) : null;
+    const contenido = renderizar(agent, r);
     patrones.push(rel(destino));
-    if (existente === norm(r.texto)) { iguales++; continue; }
+    if (existente === norm(contenido)) { iguales++; continue; }
     pendiente++;
     copiadas++;
     if (!READONLY) {
       fs.mkdirSync(destDir, { recursive: true });
-      fs.writeFileSync(destino, r.texto);
+      fs.writeFileSync(destino, contenido);
     }
   }
 

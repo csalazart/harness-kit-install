@@ -3,10 +3,12 @@
  * harness-guard-env.cjs — Barrera común (PreToolUse / BeforeTool) contra la lectura o edición
  * accidental de ficheros de entorno con credenciales. Generado por harness-kit · Proyecto: {{PROJECT_NAME}}
  *
- * La invocan los hooks de Claude Code, Gemini CLI y Qwen Code (y el plugin de OpenCode) con el
- * JSON de la herramienta por stdin. Sale con código 2 (bloquea y devuelve el motivo por stderr)
+ * La invocan los hooks de Claude Code, Gemini CLI, Qwen Code y Antigravity (y el plugin de OpenCode)
+ * con el JSON de la herramienta por stdin. Sale con código 2 (bloquea y devuelve el motivo por stderr)
  * si una ruta o un token de comando parece un fichero de credenciales; en cualquier otro caso
- * (incluido un error propio) sale con 0 para no estorbar.
+ * (incluido un error propio) sale con 0 para no estorbar. Antigravity (payload con `toolCall`) usa
+ * otro contrato: responde siempre con exit 0 y un JSON por stdout, {"decision":"deny","reason":…}
+ * o {"decision":"allow"}.
  *
  * Bloquea: .env, .env.<lo-que-sea> (.env.local, .env.qa, .env.prod…) y *.env (prod.env, .prod.env).
  * Permite: plantillas (.env.example, .env.sample, .env.template, .env.dist, .env.defaults).
@@ -18,6 +20,21 @@
 
 const SECRETO = /^(\.env(\.[^\s]+)*|[^\s]*\.env)$/;
 const PLANTILLA = /\.(example|sample|template|dist|defaults?)$/i;
+// --deny-cmd=npm,yarn: bloquea además esos gestores como primera palabra de una sentencia (no pnpm).
+const DENY_CMD = ((process.argv.find(a => a.startsWith('--deny-cmd=')) || '').slice(11)).split(',').map(s => s.trim()).filter(Boolean);
+const CLAVE_COMANDO = /^(command|commandline|cmd)$/i;
+function gestorDenegado(valor, clave, salida) {
+  if (!DENY_CMD.length) return null;
+  const nombres = DENY_CMD.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  const re = new RegExp('(?:^|[;&|\\n]\\s*)(?:sudo\\s+)?(' + nombres + ')(?:\\.cmd|\\.exe)?(?=\\s|$)', 'i');
+  const hallar = (v, k) => {
+    if (typeof v === 'string') return CLAVE_COMANDO.test(k) ? (v.match(re) || [])[1] || null : null;
+    if (Array.isArray(v)) return v.map(x => hallar(x, k)).find(Boolean) || null;
+    if (v && typeof v === 'object') return Object.entries(v).map(([kk, x]) => hallar(x, kk)).find(Boolean) || null;
+    return null;
+  };
+  return hallar(valor, clave);
+}
 const CLAVE_ESCANEABLE = /(path|file|dir|command|cmd|pattern|glob)/i;
 
 function esSecreto(texto) {
@@ -42,15 +59,27 @@ function candidatos(valor, clave, salida) {
 let entrada = '';
 process.stdin.on('data', c => { entrada += c; });
 process.stdin.on('end', () => {
+  let esAgy = false;
   try {
     const datos = JSON.parse(entrada || '{}');
-    const herramienta = datos.tool_input || datos.args || datos.input || {};
+    // Antigravity (agy): JSON camelCase { hookEventName, toolCall: { id, name, args } }; responde por stdout.
+    esAgy = !!(datos && datos.toolCall && typeof datos.toolCall === 'object');
+    const herramienta = (esAgy ? datos.toolCall.args : null) || datos.tool_input || datos.args || datos.input || {};
     const hit = candidatos(herramienta, '', []).find(esSecreto);
-    if (hit) {
-      console.error('⛔ harness: «' + hit + '» puede contener credenciales. Pide al usuario el dato que necesites o usa el fichero .env.example.');
+    const gestor = hit ? null : gestorDenegado(herramienta, '', []);
+    if (hit || gestor) {
+      const msg = hit
+        ? '⛔ harness: «' + hit + '» puede contener credenciales. Pide al usuario el dato que necesites o usa el fichero .env.example.'
+        : '⛔ harness: el gestor «' + gestor + '» está descartado en este proyecto. Usa el gestor de paquetes que indica AGENTS.md.';
+      if (esAgy) {
+        process.stdout.write(JSON.stringify({ decision: 'deny', reason: msg }) + '\n');
+        return;
+      }
+      console.error(msg);
       process.exit(2);
     }
   } catch (e) {
     // Barrera, no frontera: ante un fallo propio no se bloquea.
   }
+  if (esAgy) process.stdout.write('{"decision":"allow"}\n');
 });

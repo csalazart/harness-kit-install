@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "_comment": "Matriz de agentes IA del harness-kit. La leen harness-link-skills.cjs y harness-merge-instructions.cjs (viven junto a este fichero). Rutas relativas a la raiz del proyecto. 'skills': carpeta nativa donde se copian los skills desde .harness/skills/ (null = sin carpeta de proyecto dedicada). 'instructions': fichero propio del agente que debe apuntar a AGENTS.md (null = el agente ya lee AGENTS.md de forma nativa). 'template': plantilla de templates/ para ese fichero (por defecto AGENT_POINTER.md.template). 'rules': carpeta nativa de rules por ruta (con frontmatter `paths`) donde harness-link-rules.cjs copia .harness/path-rules/ (sin campo = el agente se guia por .harness/path-rules/INDEX.md). 'guard': como registrar scripts/harness-guard-env.cjs en ese agente (lo lee harness-link-hooks.cjs; kind settings-json | opencode-plugin | manual; sin campo = sin soporte).",
+  "_comment": "Matriz de agentes IA del harness-kit. La leen harness-link-skills.cjs y harness-merge-instructions.cjs (viven junto a este fichero). Rutas relativas a la raiz del proyecto. 'skills': carpeta nativa donde se copian los skills desde .harness/skills/ (null = sin carpeta de proyecto dedicada). 'instructions': fichero propio del agente que debe apuntar a AGENTS.md (null = el agente ya lee AGENTS.md de forma nativa). 'template': plantilla de templates/ para ese fichero (por defecto AGENT_POINTER.md.template). 'rules': carpeta nativa de rules por ruta (con frontmatter `paths`) donde harness-link-rules.cjs copia .harness/path-rules/ (sin campo = el agente se guia por .harness/path-rules/INDEX.md). 'rulesFormat': formato del frontmatter de la copia (sin campo = Claude Code, `paths`; antigravity-glob = `trigger: glob` + `globs`). 'guard': como registrar scripts/harness-guard-env.cjs en ese agente (lo lee harness-link-hooks.cjs; kind settings-json | agy-hooks-json | opencode-plugin | manual; sin campo = sin soporte).",
   "agents": [
     {
       "id": "claude-code",
@@ -23,16 +23,36 @@
       }
     },
     {
-      "id": "gemini-cli",
-      "name": "Gemini CLI",
+      "id": "antigravity",
+      "name": "Google Antigravity (agy)",
       "detect": [
-        ".gemini",
+        ".agents",
         "GEMINI.md"
+      ],
+      "skills": ".agents/skills",
+      "rules": ".agents/rules",
+      "rulesFormat": "antigravity-glob",
+      "instructions": "GEMINI.md",
+      "template": "GEMINI.md.template",
+      "notes": "Lee AGENTS.md y GEMINI.md; skills en .agents/skills/, rules con trigger: glob en .agents/rules/ y hooks en .agents/hooks.json.",
+      "guard": {
+        "kind": "agy-hooks-json",
+        "file": ".agents/hooks.json",
+        "hookName": "harness-kit",
+        "sessionStart": true,
+        "matcher": "read_file|edit_file|write_file|run_command"
+      }
+    },
+    {
+      "id": "gemini-cli",
+      "name": "Gemini CLI (heredado)",
+      "detect": [
+        ".gemini"
       ],
       "skills": ".gemini/skills",
       "instructions": "GEMINI.md",
       "template": "GEMINI.md.template",
-      "notes": "Lee GEMINI.md; GEMINI.md importa @AGENTS.md.",
+      "notes": "Binario antiguo de Gemini CLI; solo se detecta por .gemini/. Para Google Antigravity usa el agente antigravity.",
       "guard": {
         "kind": "settings-json",
         "file": ".gemini/settings.json",

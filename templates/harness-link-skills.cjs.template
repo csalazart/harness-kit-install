@@ -6,7 +6,7 @@
  * USO:
  *   node scripts/harness-link-skills.cjs                    # agentes detectados en el proyecto
  *   node scripts/harness-link-skills.cjs --list             # muestra la matriz y qué se detecta
- *   node scripts/harness-link-skills.cjs --agents=claude-code,gemini-cli
+ *   node scripts/harness-link-skills.cjs --agents=claude-code,antigravity
  *   node scripts/harness-link-skills.cjs --all              # todos los agentes con carpeta propia
  *   node scripts/harness-link-skills.cjs --dry-run          # no escribe ficheros ni .gitignore
  *   node scripts/harness-link-skills.cjs --no-gitignore     # no actualiza .gitignore
@@ -15,7 +15,7 @@
  *
  * MODELO:
  *   - .harness/skills/ es la única fuente canónica que se versiona en Git.
- *   - En cada agente detectado (.claude/skills/, .gemini/skills/, …) se copian los ficheros
+ *   - En cada agente detectado (.claude/skills/, .agents/skills/ de Antigravity, …) se copian los ficheros
  *     y subcarpetas de .harness/skills/ sin tocar otros skills propios del proyecto.
  *   - Las rutas copiadas se registran en .gitignore entre marcas `# harness-kit:skills`
  *     para evitar copias duplicadas en Git sin ocultar skills propios del proyecto.
@@ -235,7 +235,10 @@ function migrateLegacyAgents() {
   console.log('  Copiados: ' + copied + ' · ya idénticos: ' + same + ' · en conflicto: ' + conflicts.length + ' · symlinks: ' + links.length);
   conflicts.forEach(c => console.log('  ⚠️  ' + c + ': existe en ambos sitios con contenido distinto — NO se sobrescribe; decide cuál conservar'));
   links.forEach(l => console.log('  ⚠️  symlink no seguido: ' + l + ' — resuélvelo a mano (los symlinks con ruta absoluta se rompen en otra máquina)'));
-  console.log('  ℹ️  .agents/ no se borra. Cuando confirmes la migración: git rm -r --cached .agents/skills y revisa skills-lock.json.\n');
+  const agyNativo = AGENTS.some(x => x.skills === '.agents/skills');
+  console.log(agyNativo
+    ? '  ℹ️  .agents/skills es la carpeta nativa de Google Antigravity (agente "antigravity"): NO se borra; las copias gestionadas se regeneran desde .harness/skills/. Solo se migran los skills propios que faltaban.\n'
+    : '  ℹ️  .agents/ no se borra. Cuando confirmes la migración: git rm -r --cached .agents/skills y revisa skills-lock.json.\n');
 }
 
 if (flag('migrar-agents')) migrateLegacyAgents();
