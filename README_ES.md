@@ -1,6 +1,6 @@
 # Harness Engineering Kit
 > Kit reutilizable para aplicar la metodología de Arnés de Ingeniería a cualquier proyecto de software.
-> Versión: 1.7.0 | Actualizado: 2026-12-02 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.8.0 | Actualizado: 2026-12-03 | [Historial de cambios](CHANGELOG_ES.md)
 
 > **Etiquetas de versión:** las etiquetas cortas que se usan en todo el kit (`v2`, `v3`,
 > `v4`, p. ej. en `prompts/07_upgrade_v3_to_v4.md`) son la misma numeración que la
@@ -167,7 +167,7 @@ harness-kit-install/
 
 Diseñado para funcionar con:
 - **Claude Code** (CLI de Anthropic) — uso principal
-- **Gemini CLI**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
+- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
   los skills canónicos de `.harness/skills/` se copian en la carpeta nativa de cada agente detectado (quedando ignorados allí en Git) y los ficheros de instrucciones se
   fusionan con marcas `<!-- harness-kit:ID -->` (matriz de agentes: `templates/harness-agents.json`)
 - **Cualquier LLM** con acceso a ficheros — usando los prompts manualmente

@@ -29,7 +29,21 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 > So a "v3→v4 upgrade" is a "1.3→1.4 upgrade". Filenames keep the short label so that
 > existing links and already-installed projects keep working.
 
-## [Unreleased]
+## [1.8.0] - 2026-12-03
+
+### Added
+- Google Antigravity (`agy`) agent in `harness-agents.json`: skills in `.agents/skills/`, path rules in `.agents/rules/` (`trigger: glob` + `globs`, converted from `.harness/path-rules/` via `rulesFormat: antigravity-glob`) and the env guard in `.agents/hooks.json` (`agy-hooks-json`).
+- Antigravity `SessionStart` hook (`node ../init.cjs --agy-hook`, single-line JSON `injectSteps` on stdout) and optional `--deny-cmd=npm,yarn` in `harness-guard-env.cjs` / `harness-link-hooks.cjs` (parity with `permissions.deny`). No `.agents/settings.json`/permissions are ever written: Antigravity ignores them by design.
+- `init.cjs` accepts the code-engine MCP entry in `.agents/mcp_config.json` as well as `.mcp.json`; `01_init` writes both when Antigravity is detected.
+- `harness-guard-env.cjs` answers Antigravity payloads (`toolCall`) with exit 0 and `{"decision":"deny"|"allow"}` on stdout; Claude Code/Qwen/OpenCode keep exit 2.
+
+### Changed
+- `gemini-cli` is now legacy and detected only by `.gemini/` (no longer by `GEMINI.md`).
+- `.agents/` is no longer treated as obsolete: it is Antigravity's native project root. `--migrar-agents` keeps copying only missing skills.
+- `--budget` classifies rules with `trigger: glob|model_decision|manual` as conditional.
+
+### Unverified
+- Antigravity docs do not state the hook working directory; `node ../scripts/harness-guard-env.cjs` assumes `.agents/`.
 
 ## [1.7.0] - 2026-12-02
 

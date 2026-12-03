@@ -1,6 +1,6 @@
 # Harness Engineering Kit
 > Reusable kit to apply the Engineering Harness methodology to any software project.
-> Version: 1.7.0 | Updated: 2026-12-02 | [Changelog](CHANGELOG.md)
+> Version: 1.8.0 | Updated: 2026-12-03 | [Changelog](CHANGELOG.md)
 
 > **Version labels:** the short labels used across this kit (`v2`, `v3`, `v4`, e.g. in
 > `prompts/07_upgrade_v3_to_v4.md`) are the same numbering as the kit version: **v2 = 1.2,
@@ -169,7 +169,7 @@ harness-kit-install/
 
 Designed to work with:
 - **Claude Code** (Anthropic CLI) — primary use
-- **Gemini CLI**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
+- **Google Antigravity (`agy`)**, **Gemini CLI (legacy)**, **OpenCode**, **Cursor**, **Codex**, **Qwen Code**, **Kilo Code**, **Kimi Code** —
   canonical skills in `.harness/skills/` are copied into each detected agent's native folder (and git-ignored there) and instruction files are merged with
   `<!-- harness-kit:ID -->` markers (agent matrix: `templates/harness-agents.json`)
 - **Any LLM** with file access — using the prompts manually

@@ -205,4 +205,4 @@ para ver el motivo registrado.
 
 ---
 
-> Kit versión 1.7.0 · Para más detalles técnicos ver `QUICKSTART.md`
+> Kit versión 1.8.0 · Para más detalles técnicos ver `QUICKSTART.md`
