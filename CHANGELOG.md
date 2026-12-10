@@ -29,6 +29,11 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 > So a "v3→v4 upgrade" is a "1.3→1.4 upgrade". Filenames keep the short label so that
 > existing links and already-installed projects keep working.
 
+## [1.10.0] - 2026-12-10
+
+### Added
+- Optional piece for the shared vault: `harness-boveda.cjs` with hooks for Claude Code, Codex, Antigravity and OpenCode (record when tasks are opened or closed; `--instalar` registers them) and the manual `/anotar-boveda` skill, which does not duplicate entries. Without `HARNESS_VAULT` it does nothing.
+
 ## [1.9.0] - 2026-12-10
 
 ### Added
