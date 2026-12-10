@@ -10,7 +10,7 @@
 
 [Inicio rápido](#inicio-rápido) · [En acción](#míralo-en-acción) · [Guía](QUICKSTART_ES.md) · [Historial](CHANGELOG_ES.md) · [Licencia](#licencia)
 
-> Versión: 1.9.0 | Actualizado: 2026-12-10 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.10.0 | Actualizado: 2026-12-10 | [Historial de cambios](CHANGELOG_ES.md)
 
 ---
 
@@ -136,6 +136,8 @@ Nunca anotes secretos. Si la carpeta no responde, avisa y sigue; no crees una co
 ```
 
 En un repositorio público no versiones la ruta real: deja el marcador y define la ruta en la configuración personal de tu agente, fuera del repo.
+
+Una instrucción en `AGENTS.md` puede olvidarse en sesiones largas. Si quieres que la anotación no dependa de ello, el kit trae una pieza opcional (se ofrece al instalar): un hook para Claude Code, Codex, Antigravity (`agy`) y OpenCode que anota al abrir o cerrar una tarea con `harness-start`/`harness-finish` (se registra con `node scripts/harness-boveda.cjs --instalar`), y la skill `/anotar-boveda` como respaldo para hacerlo a mano sin duplicar. Ambos usan la variable de entorno `HARNESS_VAULT`; sin ella no hacen nada.
 
 ---
 

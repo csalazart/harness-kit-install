@@ -283,7 +283,7 @@ el paso 3.5.0 es obligatorio en todos los perfiles (con `Motor de código: none`
 #### 3.5.0 — Registrar el perfil
 
 Crea `.harness/PROFILE.md` copiando
-`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.9.0, fijo
+`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.10.0, fijo
 para esta versión del kit)**, perfil (DOC/MIXTO/CODE), conteo de ficheros de
 código, fecha, **motor de código** (`codebase-memory` | `codegraph` | `none`) con su selección
 (`usuario`/`auto`) y motivo, y si el MCP se instala o no y por qué.
@@ -594,6 +594,14 @@ Pregunta al usuario cuáles quiere. **Solo instalas lo que acepte**; si rechaza 
 1. **Sin coautoría ni atribución de IA en commits/PR.** Texto en `AGENTS.md`/`CLAUDE.md` (una viñeta universal) y, si el repo usa git, refuerzo con el hook versionado: copia `{KIT}/templates/optional/git-hooks/commit-msg` a `.githooks/commit-msg`, márcalo ejecutable (`git update-index --chmod=+x .githooks/commit-msg`) y **pide confirmación antes de** ejecutar `git config core.hooksPath .githooks` (cambia la configuración de git del repo y desactiva otros hooks de `.git/hooks`). El hook permite coautores humanos (`Co-authored-by: Nombre <correo>`) y rechaza los de IA.
 2. **Gestor de paquetes obligatorio** (p. ej. `pnpm`): solo si el usuario lo elige. Anótalo como restricción universal y, si quiere bloqueo, añade a `permissions.deny` de `.claude/settings.json` las órdenes del gestor descartado (p. ej. `Bash(npm *)`). En Antigravity no existe `permissions` de proyecto (`.agents/settings.json` no se usa): se aplica con `node scripts/harness-link-hooks.cjs --agents=antigravity --deny-cmd=npm,yarn` (hook `PreToolUse` sobre `run_command`). Si rechaza el cambio, continúa con el gestor que ya use el proyecto.
 3. **Skill de despliegue** (`/desplegar`): solo si el proyecto despliega o publica. Parte de `{KIT}/templates/optional/skills/desplegar/SKILL.md`, cópiala a `.harness/skills/desplegar/SKILL.md` sustituyendo **todos** los `{{...}}` con comandos reales del proyecto (nada específico de otro repo) y ejecuta `node scripts/harness-link-skills.cjs`. Conserva `disable-model-invocation: true`: solo la inicia el usuario.
+4. **Anotación en bóveda compartida** (carpeta Markdown común entre agentes): solo si el usuario ya usa una. Copia `{KIT}/templates/optional/boveda/harness-boveda.cjs.template` a `scripts/harness-boveda.cjs` y `{KIT}/templates/optional/skills/anotar-boveda/SKILL.md` a `.harness/skills/anotar-boveda/SKILL.md`, ejecuta `node scripts/harness-link-skills.cjs` y registra el hook en los agentes detectados (Claude Code, Codex, Antigravity y OpenCode):
+
+   ```bash
+   node scripts/harness-boveda.cjs --instalar --dry-run   # enséñaselo al usuario
+   node scripts/harness-boveda.cjs --instalar             # o --agents=claude,codex,agy,opencode
+   ```
+
+   La ruta **no** se escribe en el repo: dile al usuario que defina `HARNESS_VAULT` como variable de entorno de usuario en su sistema (la heredan los cuatro agentes) y que reinicie el agente. Sin esa variable, nada hace efecto. En Codex, además, el proyecto debe ser de confianza y el hook se revisa y acepta con `/hooks`.
 
 ### 12. Verificación integral del Harness (`node init.cjs`)
 

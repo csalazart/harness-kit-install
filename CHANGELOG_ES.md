@@ -32,6 +32,11 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 > Por tanto un "upgrade v3→v4" es un "upgrade 1.3→1.4". Los ficheros conservan la
 > etiqueta corta para no romper enlaces ni proyectos ya instalados.
 
+## [1.10.0] - 2026-12-10
+
+### Añadido
+- Pieza opcional para la bóveda compartida: `harness-boveda.cjs` con hooks para Claude Code, Codex, Antigravity y OpenCode (anotan al abrir o cerrar tareas; `--instalar` los registra) y la skill manual `/anotar-boveda`, que no duplica entradas. Sin `HARNESS_VAULT` no hace nada.
+
 ## [1.9.0] - 2026-12-10
 
 ### Añadido

@@ -10,7 +10,7 @@
 
 [Quick start](#quick-start) · [In action](#see-it-in-action) · [Guide](QUICKSTART.md) · [Changelog](CHANGELOG.md) · [License](#license)
 
-> Version: 1.9.0 | Updated: 2026-12-10 | [Changelog](CHANGELOG.md)
+> Version: 1.10.0 | Updated: 2026-12-10 | [Changelog](CHANGELOG.md)
 
 ---
 
@@ -136,6 +136,8 @@ Never write secrets. If the folder does not respond, say so and carry on; do not
 ```
 
 `<ruta-de-tu-boveda>` stands for the path to your vault. In a public repository, do not commit the real path: keep the placeholder and set the path in your agent's personal configuration, outside the repo.
+
+An instruction in `AGENTS.md` can be forgotten in long sessions. If you do not want to rely on it, the kit ships an optional piece (offered at install time): a hook for Claude Code, Codex, Antigravity (`agy`) and OpenCode that records the milestone when a task is opened or closed with `harness-start`/`harness-finish` (registered with `node scripts/harness-boveda.cjs --instalar`), and the `/anotar-boveda` skill as a fallback to do it by hand without duplicates. Both read the `HARNESS_VAULT` environment variable; without it they do nothing.
 
 ---
 

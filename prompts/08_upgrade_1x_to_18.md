@@ -5,7 +5,7 @@
 > esqueleto** de `01_init.md` (sección «MODO ACTUALIZACIÓN DE ESQUELETO», pasos S1 a S6) con un diagnóstico guiado por
 > versión. Este documento no duplica esos pasos: decide **qué se aplica, qué solo se propone y qué no se toca nunca**.
 
-Pega esto en el agente, con `{KIT}` apuntando a tu clon de `harness-kit-install` (v1.9.0 o posterior) y el proyecto como directorio de trabajo:
+Pega esto en el agente, con `{KIT}` apuntando a tu clon de `harness-kit-install` (v1.10.0 o posterior) y el proyecto como directorio de trabajo:
 
 ```
 Lee {KIT}/prompts/08_upgrade_1x_to_18.md y sigue sus reglas para migrar este proyecto al kit 1.9.
@@ -68,7 +68,7 @@ Ejecuta el diagnóstico de `01_init.md` («Diagnóstico: rasgos que activan paso
 | `scripts/harness-agents.json` de 1.5/1.6 (sin `rules` ni `antigravity`) | **Proponer** sustituirla o fusionar las entradas que faltan; sin ella `harness-link-rules` y `harness-link-hooks` no actúan | usuario |
 | Agente Antigravity detectado (1.8) | **Aplicar** S6 (copias de skills, rules con `trigger: glob`, hooks) | tras aprobar el plan |
 | Bloqueo de `npm`/`yarn` (`--deny-cmd`) | **Preguntar** solo si el proyecto ya exige otro gestor | usuario |
-| Normas opcionales de `01_init.md` §11b (hook `commit-msg`, skill `desplegar`) | **Ofrecer**, nunca por defecto | usuario |
+| Normas opcionales de `01_init.md` §11b (hook `commit-msg`, skill `desplegar`, anotación en bóveda) | **Ofrecer**, nunca por defecto | usuario |
 
 El informe termina con el **plan propuesto** (qué pasos y qué commits). Espera la aprobación.
 
@@ -85,7 +85,7 @@ Después de S1, ejecuta `node scripts/harness-link-rules.cjs --list` y `node ini
 2. Ciclo de prueba de S5 en copia temporal. 3. Si hay Antigravity: `node scripts/harness-link-rules.cjs --check` y `node scripts/harness-link-hooks.cjs --agents=antigravity --dry-run` sin cambios pendientes.
 4. Recuento de `[ ]`/`[~]` de `STATE.md` igual antes y después (salvo lo explicado de S3).
 5. Informe en `.harness/logs/actualizacion/ACTUALIZACION.md`: qué se aplicó, qué quedó **propuesto o pendiente** y qué se rechazó.
-6. **Sello:** pregunta si subir `Kit-Version` a 1.9.0 y solo entonces edítalo. No hagas `push` ni abras PR: lo decide el usuario.
+6. **Sello:** pregunta si subir `Kit-Version` a 1.10.0 y solo entonces edítalo. No hagas `push` ni abras PR: lo decide el usuario.
 
 ## Qué no cubre este documento
 

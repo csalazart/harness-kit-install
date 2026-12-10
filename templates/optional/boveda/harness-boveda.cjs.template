@@ -1,0 +1,317 @@
+#!/usr/bin/env node
+/**
+ * harness-boveda.cjs — OPCIONAL. Anota hitos en una boveda Markdown compartida.
+ *
+ *   --hook     hook PostToolUse (Claude Code, Codex, Antigravity; OpenCode via plugin):
+ *              tras harness-start/finish escribe la linea
+ *   --instalar registra el hook en los agentes detectados (--agents=claude,codex,agy,opencode; --dry-run)
+ *   --list     muestra lo anotado del proyecto hoy y ayer (todos los agentes)
+ *   --append   anade las lineas "- [tag] ..." recibidas por stdin, sin duplicar
+ *
+ * Entorno (configuracion personal, no se versiona):
+ *   HARNESS_VAULT          carpeta de la boveda; sin ella no se hace nada
+ *   HARNESS_VAULT_AGENT    carpeta del agente (por defecto claude-code; --agente=<carpeta> manda)
+ *   HARNESS_VAULT_PROJECT  nombre del proyecto (por defecto, la carpeta del repo)
+ *
+ * Escribe en <boveda>/Agents/<agente>/AAAA-MM-DD.md, solo al final. Nunca crea una copia local.
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.basename(__dirname) === 'scripts' ? path.dirname(__dirname) : process.cwd();
+const VAULT = (process.env.HARNESS_VAULT || '').trim();
+const opcion = (process.argv.find(a => a.startsWith('--agente=')) || '').slice(9);
+const AGENT = [opcion, process.env.HARNESS_VAULT_AGENT || ''].find(a => /^[a-z0-9-]+$/.test(a)) || 'claude-code';
+const PROJECT = (process.env.HARNESS_VAULT_PROJECT || path.basename(ROOT)).replace(/[\r\n#]/g, '').trim();
+
+// Palabra clave seguida de un valor que parece secreto (=valor, o 8+ caracteres con digitos).
+const SECRETO = /(api[_-]?key|token|secret|password|passwd|contrase(ñ|n)a)(\s*=\s*\S{6,}|\s*:\s*(?=\S*\d)\S{8,})|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY/i;
+
+const dia = (menos = 0) => {
+  const d = new Date(Date.now() - menos * 86400000);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+const leer = f => { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } };
+const disponible = () => { try { return fs.statSync(VAULT).isDirectory(); } catch { return false; } };
+const ficheroDeHoy = () => path.join(VAULT, 'Agents', AGENT, `${dia()}.md`);
+
+/** Lineas de la seccion "## <proyecto>" de un diario. */
+function delProyecto(texto) {
+  const out = [];
+  let dentro = false;
+  for (const l of texto.split(/\r?\n/)) {
+    if (/^##\s/.test(l)) dentro = l.slice(2).trim() === PROJECT;
+    else if (dentro && l.startsWith('- ')) out.push(l);
+  }
+  return out;
+}
+
+/** Clave de duplicado: etiqueta + ID si lo hay; si no, el texto normalizado. */
+function clave(linea) {
+  const m = /^- \[([a-z]+)\]\s+([A-Za-z][A-Za-z0-9._-]*\d[A-Za-z0-9._-]*):/.exec(linea);
+  if (!m) return linea.toLowerCase().replace(/\s+/g, ' ').trim();
+  // Un bloqueo comparte etiqueta e ID con la apertura, pero es otro hito.
+  const bloqueo = /:\s*bloquead[ao]\b/i.test(linea) ? ':bloqueada' : '';
+  return `${m[1]}:${m[2].toLowerCase()}${bloqueo}`;
+}
+
+/** Anade las lineas nuevas. Devuelve { escritas, omitidas, rechazadas }. */
+function anotar(lineas) {
+  const fichero = ficheroDeHoy();
+  const previo = leer(fichero);
+  const vistas = new Set(delProyecto(previo).map(clave));
+  const escritas = [], omitidas = [], rechazadas = [];
+  for (const cruda of lineas) {
+    const l = cruda.replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!/^- \[[a-z]+\] \S/.test(l) || SECRETO.test(l)) rechazadas.push(l);
+    else if (vistas.has(clave(l))) omitidas.push(l);
+    else { vistas.add(clave(l)); escritas.push(l); }
+  }
+  if (escritas.length) {
+    const cabeceras = previo.split(/\r?\n/).filter(l => /^##\s/.test(l));
+    const abierta = cabeceras.length && cabeceras[cabeceras.length - 1].slice(2).trim() === PROJECT;
+    let nuevo = previo && !previo.endsWith('\n') ? '\n' : '';
+    if (!abierta) nuevo += `${previo ? '\n' : ''}## ${PROJECT}\n`;
+    nuevo += escritas.join('\n') + '\n';
+    fs.mkdirSync(path.dirname(fichero), { recursive: true });
+    fs.appendFileSync(fichero, nuevo);
+  }
+  return { escritas, omitidas, rechazadas };
+}
+
+// ── Hook PostToolUse ─────────────────────────────────────────
+
+const ORDEN = /\bnode\s+["']?(?:[^\s"';&|]*[\\/])?harness-(start|finish)\.c?js["']?[^;&|\n]*?\s--task\s+["']?([A-Za-z0-9._-]+)/g;
+
+/** Linea que corresponde a una orden, solo si su efecto esta en disco. */
+function lineaDe(accion, id) {
+  let lib;
+  try { lib = require(path.join(ROOT, 'scripts', 'harness-lib.cjs')); } catch { return null; }
+  const estado = lib.parsearState(leer(path.join(ROOT, '.harness', 'STATE.md')));
+  const tarea = estado.tareas.find(t => t.idNorm === lib.normId(id));
+  const ws = path.join(ROOT, '.harness', 'workspaces');
+  const carpetas = fs.existsSync(ws) ? fs.readdirSync(ws) : [];
+  const abierta = carpetas.some(c => lib.normId(c) === lib.normId(id));
+
+  if (accion === 'start') {
+    if (!abierta) return null;
+    const crudo = leer(path.join(ROOT, '.harness', 'STATE.md')).split(/\r?\n/)[tarea ? tarea.n : -1] || '';
+    const desc = crudo.replace(/^\s*[-*]\s*\[.\]\s*/, '').replace(/^[^:]*:\s*/, '').trim();
+    return `- [open] ${id}: ${desc || 'tarea abierta'}`;
+  }
+
+  if (abierta) return null;
+  const m = /^### [^\n]*? — (\S+) — \S+ (COMPLETADO|BLOQUEADO)\r?\n([^\r\n]*)/m
+    .exec(leer(path.join(ROOT, '.harness', 'logs', 'SUMMARY.md')));
+  if (!m || lib.normId(m[1]) !== lib.normId(id)) return null;
+  if (m[2] === 'BLOQUEADO') return `- [open] ${id}: bloqueada. ${m[3]}`;
+  let siguiente = '';
+  if (tarea && lib.esBloqueDePropuesta(tarea.bloque)) {
+    const otra = lib.tareasDeBloque(estado, tarea.bloque).find(lib.esAccionable);
+    if (otra) {
+      const crudo = leer(path.join(ROOT, '.harness', 'STATE.md')).split(/\r?\n/)[otra.n] || '';
+      siguiente = ` Next: ${crudo.replace(/^\s*[-*]\s*\[.\]\s*/, '').trim()}`;
+    }
+  }
+  return `- [closed] ${id}: ${m[3]}${siguiente}`;
+}
+
+/**
+ * Claude Code y Codex envian tool_input.command y aceptan additionalContext.
+ * Antigravity envia toolCall.args.CommandLine y valida la salida de forma estricta: siempre {}.
+ */
+function hook() {
+  let datos;
+  try { datos = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { return; }
+  const esAgy = !!(datos && datos.toolCall);
+  const salida = texto => {
+    if (esAgy) {
+      if (texto) process.stderr.write(`harness-boveda: ${texto}\n`);
+      return void process.stdout.write('{}');
+    }
+    if (texto) process.stdout.write(JSON.stringify({
+      hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: texto },
+    }));
+  };
+  try {
+    const args = esAgy ? datos.toolCall.args : datos.tool_input;
+    salida(VAULT ? procesar(String((args && (args.command || args.CommandLine)) || '')) : '');
+  } catch (e) {
+    salida(`error: ${e.message}`);
+  }
+}
+
+/** Anota las ordenes harness-start/finish presentes y devuelve el aviso para el modelo. */
+function procesar(orden) {
+  const ordenes = [...orden.matchAll(ORDEN)];
+  if (!ordenes.length) return '';
+  if (!disponible()) return 'Bóveda no accesible: no se ha anotado el hito. Continúa sin ella y no crees una copia local.';
+
+  const lineas = ordenes.map(o => lineaDe(o[1], o[2])).filter(Boolean);
+  if (!lineas.length) return '';
+  const r = anotar(lineas);
+  if (r.rechazadas.length) return 'Bóveda: no se ha anotado una línea porque parece contener un secreto.';
+  return r.escritas.length ? `Anotado en la bóveda: ${r.escritas.join(' | ')}` : '';
+}
+
+// ── Instalacion del hook por agente ──────────────────────────
+
+const GUION = 'scripts/harness-boveda.cjs';
+
+const PLUGIN_OPENCODE = `// harness-kit (opcional): anota en la boveda tras harness-start/finish. Sirve para OpenCode 1.x y 2.x.
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+function anotar(command) {
+  if (typeof command !== 'string' || !/harness-(start|finish)\\.c?js/.test(command)) return '';
+  const r = spawnSync('node', [path.join(ROOT, 'scripts', 'harness-boveda.cjs'), '--hook', '--agente=opencode'],
+    { input: JSON.stringify({ tool_input: { command } }), encoding: 'utf8', timeout: 10000 });
+  try { return JSON.parse(r.stdout).hookSpecificOutput.additionalContext; } catch { return ''; }
+}
+
+export default {
+  id: 'harness-boveda',
+  // API 1.x
+  async server() {
+    return {
+      'tool.execute.after': async (input, output) => {
+        const aviso = anotar(input.args && input.args.command);
+        if (aviso && output) output.output += '\\n\\n' + aviso;
+      },
+    };
+  },
+  // API 2.x
+  async setup(ctx) {
+    const ordenes = new Map();
+    await ctx.tool.hook('execute.before', event => {
+      if (event.input && typeof event.input.command === 'string') ordenes.set(event.id, event.input.command);
+    });
+    await ctx.tool.hook('execute.after', event => {
+      const command = (event.input && event.input.command) || ordenes.get(event.id);
+      ordenes.delete(event.id);
+      const aviso = anotar(command);
+      const result = event.result;
+      if (!aviso || !result || typeof result !== 'object') return;
+      if (typeof result.content === 'string') event.result = { ...result, content: result.content + '\\n\\n' + aviso };
+      else if (Array.isArray(result.content)) event.result = { ...result, content: [...result.content, { type: 'text', text: aviso }] };
+    });
+  },
+};
+`;
+
+const AGENTES = {
+  claude: {
+    detecta: ['.claude', 'CLAUDE.md'], fichero: '.claude/settings.json',
+    fusionar: json => enGrupo((json.hooks = json.hooks || {}), 'PostToolUse', 'Bash|PowerShell',
+      { type: 'command', command: `node "$CLAUDE_PROJECT_DIR/${GUION}" --hook`, timeout: 10 }),
+  },
+  codex: {
+    detecta: ['.codex'], fichero: '.codex/hooks.json',
+    fusionar: json => enGrupo((json.hooks = json.hooks || {}), 'PostToolUse', 'Bash', {
+      type: 'command',
+      command: `node "$(git rev-parse --show-toplevel)/${GUION}" --hook --agente=codex`,
+      commandWindows: `node ${GUION} --hook --agente=codex`,
+      timeout: 10,
+    }),
+  },
+  // Clave propia: no toca la de la barrera de credenciales ("harness-kit"); agy las fusiona por evento.
+  agy: {
+    detecta: ['.agents', 'GEMINI.md'], fichero: '.agents/hooks.json',
+    fusionar: json => {
+      if (json['harness-boveda']) return false;
+      json['harness-boveda'] = { PostToolUse: [{ matcher: 'run_command',
+        hooks: [{ type: 'command', command: `node ../${GUION} --hook --agente=agy`, timeout: 10 }] }] };
+      return true;
+    },
+  },
+  opencode: { detecta: ['.opencode', 'opencode.json', 'opencode.jsonc'], fichero: '.opencode/plugins/harness-boveda.js', texto: PLUGIN_OPENCODE },
+};
+
+function enGrupo(hooks, evento, matcher, handler) {
+  const grupos = (hooks[evento] = hooks[evento] || []);
+  if (grupos.some(g => (g.hooks || []).some(h => String(h.command || '').includes('harness-boveda')))) return false;
+  grupos.push({ matcher, hooks: [handler] });
+  return true;
+}
+
+function instalar() {
+  const simular = process.argv.includes('--dry-run');
+  const pedidos = (process.argv.find(a => a.startsWith('--agents=')) || '').slice(9).split(',').filter(Boolean);
+  const desconocidos = pedidos.filter(id => !AGENTES[id]);
+  if (desconocidos.length) {
+    console.log(`Agentes desconocidos: ${desconocidos.join(', ')} (válidos: ${Object.keys(AGENTES).join(', ')})`);
+    process.exitCode = 1;
+    return;
+  }
+  const elegidos = pedidos.length ? pedidos
+    : Object.keys(AGENTES).filter(id => AGENTES[id].detecta.some(p => fs.existsSync(path.join(ROOT, p))));
+  if (!elegidos.length) return console.log('Ningún agente detectado: usa --agents=claude,codex,agy,opencode.');
+
+  for (const id of elegidos) {
+    const ag = AGENTES[id];
+    const destino = path.join(ROOT, ag.fichero);
+    const previo = leer(destino);
+    let nuevo = ag.texto;
+    if (!nuevo) {
+      let json = {};
+      if (previo.trim()) {
+        try { json = JSON.parse(previo); }
+        catch { console.log(`⚠️  ${ag.fichero} no es JSON válido: no se toca`); process.exitCode = 1; continue; }
+      }
+      nuevo = ag.fusionar(json) ? JSON.stringify(json, null, 2) + '\n' : previo;
+    }
+    if (nuevo === previo) { console.log(`✅ ${ag.fichero}: ya registrado`); continue; }
+    if (!simular) {
+      if (previo) {
+        const copia = path.join(ROOT, '.harness', 'backups', `boveda-${Date.now()}`, ag.fichero);
+        fs.mkdirSync(path.dirname(copia), { recursive: true });
+        fs.writeFileSync(copia, previo);
+      }
+      fs.mkdirSync(path.dirname(destino), { recursive: true });
+      fs.writeFileSync(destino, nuevo);
+    }
+    console.log(`➕ ${ag.fichero}: hook registrado${simular ? ' (simulado)' : ''}`);
+  }
+}
+
+// ── Main ─────────────────────────────────────────────────────
+
+function main() {
+  const modo = process.argv[2];
+  if (modo === '--hook') return hook();
+  if (modo === '--instalar') return instalar();
+  if (modo !== '--list' && modo !== '--append') {
+    console.log('Uso: node scripts/harness-boveda.cjs --list | --append (líneas por stdin) | --instalar | --hook');
+    process.exitCode = 1;
+    return;
+  }
+  if (!VAULT) return console.log('HARNESS_VAULT no está definida: no hay bóveda configurada.');
+  if (!disponible()) return console.log('La bóveda no es accesible. No se ha escrito nada; no crees una copia local.');
+
+  if (modo === '--list') {
+    const raiz = path.join(VAULT, 'Agents');
+    let hay = false;
+    for (const agente of fs.existsSync(raiz) ? fs.readdirSync(raiz) : []) {
+      for (const f of [dia(1), dia()]) {
+        for (const l of delProyecto(leer(path.join(raiz, agente, `${f}.md`)))) {
+          console.log(`${f} ${agente}  ${l}`);
+          hay = true;
+        }
+      }
+    }
+    if (!hay) console.log(`Sin entradas de ${PROJECT} hoy ni ayer.`);
+    return;
+  }
+
+  const r = anotar(fs.readFileSync(0, 'utf8').split(/\r?\n/).filter(l => l.trim()));
+  for (const l of r.escritas) console.log(`anotada   ${l}`);
+  for (const l of r.omitidas) console.log(`ya estaba ${l}`);
+  for (const l of r.rechazadas) console.log(`rechazada (formato o posible secreto) ${l.slice(0, 40)}`);
+}
+
+main();
