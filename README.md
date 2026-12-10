@@ -117,6 +117,26 @@ model above).
 1. Use `prompts/02_new_agent.md` with your project context
 2. The AI will generate the agent file using `templates/agents/AGENT_SPECIALIST.template.md`
 
+### Optional: shared vault for milestone notes
+
+If you work with several agents, a Markdown folder they all share for milestone notes can help. It is only a recommendation: the kit neither needs nor configures it, and it requires neither Obsidian nor any other tool.
+
+You enable it project by project, adding this section by hand to `AGENTS.md`, **outside** the `<!-- harness-kit:ID -->` blocks:
+
+```markdown
+## Shared vault
+
+When you open or close a milestone, note it in `<ruta-de-tu-boveda>/Agents/<agent>/YYYY-MM-DD.md`,
+under a `## <project>` heading:
+
+- [open] ID: description
+- [closed] ID: outcome. Next: next step
+
+Never write secrets. If the folder does not respond, say so and carry on; do not create a local copy.
+```
+
+`<ruta-de-tu-boveda>` stands for the path to your vault. In a public repository, do not commit the real path: keep the placeholder and set the path in your agent's personal configuration, outside the repo.
+
 ---
 
 ## The 5 Principles of the Harness

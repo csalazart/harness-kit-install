@@ -117,6 +117,26 @@ de la capa de conocimiento y se consulta directamente (ver el modelo arriba).
 1. Usa `prompts/02_new_agent.md` con el contexto de tu proyecto
 2. La IA generará el fichero del agente usando `templates/agents/AGENT_SPECIALIST.template.md`
 
+### Opcional: bóveda compartida para anotar hitos
+
+Si trabajas con varios agentes, puede serte útil una carpeta Markdown que todos compartan para anotar hitos. Es solo una recomendación: el kit no la necesita ni la configura, y no requiere Obsidian ni ninguna otra herramienta.
+
+Se activa proyecto a proyecto, añadiendo a mano esta sección en `AGENTS.md`, **fuera** de los bloques `<!-- harness-kit:ID -->`:
+
+```markdown
+## Bóveda compartida
+
+Al abrir o cerrar un hito, anótalo en `<ruta-de-tu-boveda>/Agents/<agente>/AAAA-MM-DD.md`,
+bajo la cabecera `## <proyecto>`:
+
+- [open] ID: descripción
+- [closed] ID: resultado. Next: siguiente paso
+
+Nunca anotes secretos. Si la carpeta no responde, avisa y sigue; no crees una copia local.
+```
+
+En un repositorio público no versiones la ruta real: deja el marcador y define la ruta en la configuración personal de tu agente, fuera del repo.
+
 ---
 
 ## Los 5 principios del Harness
