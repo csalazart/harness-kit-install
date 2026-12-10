@@ -10,7 +10,7 @@
 
 [Quick start](#quick-start) · [In action](#see-it-in-action) · [Guide](QUICKSTART.md) · [Changelog](CHANGELOG.md) · [License](#license)
 
-> Version: 1.8.0 | Updated: 2026-12-03 | [Changelog](CHANGELOG.md)
+> Version: 1.9.0 | Updated: 2026-12-10 | [Changelog](CHANGELOG.md)
 
 ---
 
@@ -185,7 +185,8 @@ harness-kit-install/
 │   ├── 04_phase_handoff.md                ← Phase end protocol
 │   ├── 05_decision_resolver.md            ← Unlock pending critical decisions
 │   ├── 06_migrate.md                      ← Migrate a project from the old Harness structure
-│   └── 07_upgrade_v3_to_v4.md             ← Upgrade an existing v3 (Lean) install to v4
+│   ├── 07_upgrade_v3_to_v4.md             ← Upgrade an existing v3 (Lean) install to v4
+│   └── 08_upgrade_1x_to_18.md             ← Migrate a project on kit 1.5/1.6 to 1.9 (what is applied / proposed / never touched)
 │
 ├── questionnaire/
 │   └── project_discovery.md               ← Questions the AI asks if context is missing

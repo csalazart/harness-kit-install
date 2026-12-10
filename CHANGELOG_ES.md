@@ -32,7 +32,12 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 > Por tanto un "upgrade v3→v4" es un "upgrade 1.3→1.4". Los ficheros conservan la
 > etiqueta corta para no romper enlaces ni proyectos ya instalados.
 
-## [Sin publicar]
+## [1.9.0] - 2026-12-10
+
+### Añadido
+- `prompts/08_upgrade_1x_to_18.md`: guía de migración para proyectos con el kit 1.5/1.6 (matriz de funciones por versión, tabla aplicar/proponer/no tocar, orden de pasos, verificación y sello `Kit-Version` preguntado al final). El modo actualización gana el paso **S6** (diff de la matriz de agentes + enlazado de Antigravity) y remite a la guía.
+- `harness-merge-instructions` lista el texto que desaparece al usar `--adopt` (también con `--dry-run`), y `01_init.md` indica a qué fichero mover cada tipo de contenido propio antes de adoptar.
+- README: recomendación opcional de una carpeta Markdown compartida entre agentes para anotar hitos. El kit no depende de ella.
 
 ### Cambiado
 - La licencia pasa a ser Apache 2.0 con los ficheros `NOTICE` y `TRADEMARKS.md` (mención obligatoria al redistribuir). Las versiones hasta la 1.8.0 se publicaron con MIT.

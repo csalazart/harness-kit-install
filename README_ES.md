@@ -10,7 +10,7 @@
 
 [Inicio rápido](#inicio-rápido) · [En acción](#míralo-en-acción) · [Guía](QUICKSTART_ES.md) · [Historial](CHANGELOG_ES.md) · [Licencia](#licencia)
 
-> Versión: 1.8.0 | Actualizado: 2026-12-03 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.9.0 | Actualizado: 2026-12-10 | [Historial de cambios](CHANGELOG_ES.md)
 
 ---
 
@@ -185,7 +185,8 @@ harness-kit-install/
 │   ├── 04_phase_handoff.md                ← Protocolo de cierre de fase
 │   ├── 05_decision_resolver.md            ← Desbloquear decisiones críticas pendientes
 │   ├── 06_migrate.md                      ← Migrar un proyecto desde la estructura Harness antigua
-│   └── 07_upgrade_v3_to_v4.md             ← Actualizar una instalación v3 (Lean) a v4
+│   ├── 07_upgrade_v3_to_v4.md             ← Actualizar una instalación v3 (Lean) a v4
+│   └── 08_upgrade_1x_to_18.md             ← Migrar un proyecto con el kit 1.5/1.6 a 1.9 (qué se aplica / propone / no se toca)
 │
 ├── questionnaire/
 │   └── project_discovery.md               ← Preguntas que la IA hace si falta contexto

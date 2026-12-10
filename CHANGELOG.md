@@ -29,7 +29,12 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 > So a "v3→v4 upgrade" is a "1.3→1.4 upgrade". Filenames keep the short label so that
 > existing links and already-installed projects keep working.
 
-## [Unreleased]
+## [1.9.0] - 2026-12-10
+
+### Added
+- `prompts/08_upgrade_1x_to_18.md`: migration playbook for projects on kit 1.5/1.6 (per-version feature matrix, apply/propose/never-touch table, order of steps, verification and the `Kit-Version` seal asked at the end). Update mode gains step **S6** (agent matrix diff + Antigravity linking) and now points to the playbook.
+- `harness-merge-instructions` lists the text that `--adopt` removes (also under `--dry-run`), and `01_init.md` says where each kind of project-owned content should move before adopting.
+- README: optional recommendation of a Markdown folder shared between agents for milestone notes. The kit does not depend on it.
 
 ### Changed
 - License is now Apache 2.0 with `NOTICE` and `TRADEMARKS.md` files (attribution required on redistribution). Versions up to 1.8.0 were released under MIT.
