@@ -35,7 +35,8 @@
  *     no figura en la plantilla           o se pasa --force, se retira y limpia su clave del lock;
  *                                         si fue editado a mano, se conserva y avisa.
  *   - Existe la seccion sin marcas (instalacion anterior al kit con marcas): se avisa y no se
- *     duplica; --adopt la envuelve en marcas (con copia de seguridad).
+ *     duplica; --adopt la sustituye por la de la plantilla entre marcas (con copia de seguridad).
+ *     Las lineas que no estan en la plantilla se listan: prueba antes con --adopt --dry-run.
  *   - Marcas descuadradas / anidadas / repetidas, o el destino es un symlink → no se escribe.
  *   - Antes de modificar un fichero existente se guarda copia en .harness/backups/.
  */
@@ -238,7 +239,22 @@ function findLegacy(lines, blocks, blockLines) {
 
 const rel = p => path.relative(ROOT, p).split(path.sep).join('/');
 const log = [];
+const lost = [];
 let errors = 0;
+
+/** Lineas de la seccion [start, end) que no figuran en la plantilla, en orden de aparicion. */
+function lostLines(lines, section, newLines) {
+  const kept = new Map();
+  for (const l of newLines) kept.set(l.trim(), (kept.get(l.trim()) || 0) + 1);
+  const out = [];
+  for (let i = section.start; i < section.end; i++) {
+    const t = lines[i].trim();
+    if (!t || t === '---') continue;
+    if (kept.get(t) > 0) kept.set(t, kept.get(t) - 1);
+    else out.push(lines[i]);
+  }
+  return out;
+}
 
 function backup(target) {
   const stamp = new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 17);
@@ -326,13 +342,15 @@ function mergeFile(templateName, targetRel, extraVars) {
       if (legacy === 'differs') {
         actions.push(`${tb.id}: ya hay contenido equivalente sin marcas y distinto — revisalo a mano`);
       } else if (legacy) {
+        const gone = lostLines(lines, legacy, newLines);
         if (ADOPT) {
+          if (gone.length) lost.push({ file: targetRel, id: tb.id, lines: gone });
           lines.splice(legacy.start, legacy.end - legacy.start, ...wrapped);
           LOCK[key] = sha(joinLines(newLines));
           actions.push(`${tb.id}: adoptado (seccion existente envuelta en marcas)`);
           changed = true;
         } else {
-          actions.push(`${tb.id}: seccion existente SIN marcas — no se duplica (usa --adopt; revisa antes si tiene ediciones propias)`);
+          actions.push(`${tb.id}: seccion existente SIN marcas — no se duplica (usa --adopt${gone.length ? `; ${gone.length} linea(s) fuera de la plantilla se perderian: miralas con --adopt --dry-run` : ''})`);
         }
       } else {
         while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
@@ -433,6 +451,15 @@ saveLock();
 
 const icon = { created: '🆕', merged: '✅', unchanged: '✅', error: '❌' };
 for (const l of log) console.log(`  ${icon[l.status] || '•'}  ${l.file.padEnd(28)} ${l.status}${l.msg ? ' — ' + l.msg : ''}`);
+
+if (lost.length) {
+  console.log(`\n  ⚠️  Texto que ${DRY ? 'desapareceria' : 'ha desaparecido'} al adoptar (no esta en la plantilla; puede ser propio o de un kit anterior):`);
+  for (const l of lost) {
+    console.log(`\n      ${l.file} · ${l.id}`);
+    for (const x of l.lines) console.log(`        | ${x}`);
+  }
+  console.log(`\n      ${DRY ? 'Muevelo antes de adoptar' : 'Recuperalo de la copia en .harness/backups/'} (destinos: seccion 5 de 01_init.md).`);
+}
 
 if (flag('sync') && !DRY && errors === 0) {
   const libPath = [path.join(SCRIPT_DIR, 'harness-lib.cjs'), path.join(ROOT, 'scripts', 'harness-lib.cjs')].find(fs.existsSync);

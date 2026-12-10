@@ -47,7 +47,8 @@ Sigue este orden:
         «nada que ajustar» y **detente**.
       - **Con `PROFILE.md` e `init.*` y algún rasgo S1–S3 activo** → **modo actualización**:
         salta a la sección «MODO ACTUALIZACIÓN» y no ejecutes el resto de este prompt (el
-        modo es autocontenido: pasos S1 a S5).
+        modo es autocontenido: pasos S1 a S6). Si `Kit-Version` es 1.5.x o 1.6.x, sigue además
+        `{KIT}/prompts/08_upgrade_1x_to_18.md` (qué se aplica, qué solo se propone, qué no se toca).
       - Hay artefactos de un grafo de conocimiento de versiones anteriores del
         kit (carpeta de salida del grafo, su fichero de exclusiones, scripts de
         consulta/actualización) → ya no forman parte del kit. Repórtalos y
@@ -282,7 +283,7 @@ el paso 3.5.0 es obligatorio en todos los perfiles (con `Motor de código: none`
 #### 3.5.0 — Registrar el perfil
 
 Crea `.harness/PROFILE.md` copiando
-`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.8.0, fijo
+`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.9.0, fijo
 para esta versión del kit)**, perfil (DOC/MIXTO/CODE), conteo de ficheros de
 código, fecha, **motor de código** (`codebase-memory` | `codegraph` | `none`) con su selección
 (`usuario`/`auto`) y motivo, y si el MCP se instala o no y por qué.
@@ -425,8 +426,22 @@ su propio fichero (`CLAUDE.md`, `GEMINI.md`, `QWEN.md`…; la lista y los ids es
   es del proyecto y no se toca (p. ej. `## Cerebro OKF` de harness-okf). Antes de modificarlo se
   guarda copia en `.harness/backups/`.
 - Ya trae las secciones del kit **sin marcas** (instalación anterior) → el script avisa y no
-  las duplica. Enséñale el aviso al usuario y, si confirma, ejecuta de nuevo con `--adopt` para
-  envolverlas en marcas (advirtiéndole de que `--adopt` sustituye las secciones reconocidas por la plantilla actual, conservando copia en `.harness/backups/`).
+  las duplica. `--adopt` sustituye cada sección reconocida (con sus subapartados) por la de la
+  plantilla y deja copia en `.harness/backups/`; lo que está fuera de esas secciones no se toca.
+  Antes de adoptar:
+  1. Ejecuta `--sync --adopt --dry-run`: lista, línea a línea, el texto que desaparecería.
+  2. Enséñale la lista al usuario y propón un destino para lo que sea propio del proyecto (el texto
+     antiguo del kit se descarta):
+
+     | Contenido propio | Destino |
+     |---|---|
+     | Qué es el proyecto, producto, dominio | `.harness/context/projectbrief.md` o `productContext.md` |
+     | Arquitectura, convenciones, fuentes de verdad | `.harness/context/systemPatterns.md` |
+     | Stack, comandos, estructura de carpetas | `.harness/context/techContext.md` |
+     | Normas (seguridad, prohibiciones, procedimientos) | según la tabla de §6b; las universales, en `AGENTS.md`/`CLAUDE.md` **fuera de las marcas** |
+     | Detalle de consulta puntual | `docs/` |
+
+  3. Con su aprobación, mueve el texto (fusiona, no sobrescribas) y ejecuta `--sync --adopt`.
 - Un bloque **editado a mano** se respeta y se avisa; `--force` solo si el usuario lo pide.
 - Las marcas descuadradas o duplicadas detienen la fusión de ese fichero sin escribir nada:
   corrígelas a mano y repite.
@@ -637,7 +652,7 @@ Si una situación no encaja con lo descrito, dilo y pregunta.
 en ficheros con seguimiento (se excluyen `.harness/backups/` y, si el kit está dentro del proyecto, `harness-kit-install/`).
 5. **Rama** `harness/actualizar-esqueleto` (repo git; créala o reutilízala con `git checkout -B harness/actualizar-esqueleto`, y se para si hay cambios
 que lo impidan). 6. **`.gitignore`:** añade `.harness/backups/` (con git, en un commit propio sobre la rama).
-7. **Copia de seguridad** (sección anterior). 8. **S1 a S5, con S2b tras S2** (un commit por paso si hay git; no hagas `push`).
+7. **Copia de seguridad** (sección anterior). 8. **S1 a S6, con S2b tras S2** (un commit por paso si hay git; no hagas `push`).
 9. **Recuento de control e informe.** Sin git, los pasos 4, 5 y los commits se omiten y se anota en el informe.
 
 ### Diagnóstico: rasgos que activan pasos
@@ -645,6 +660,7 @@ que lo impidan). 6. **`.gitignore`:** añade `.harness/backups/` (con git, en un
 |---|---|---|
 | Ficheros del kit desactualizados | Falta o difiere de la plantilla (tras normalizar finales de línea y omitiendo las líneas que contienen `{{PROJECT_NAME}}` en la plantilla o su valor renderizado) alguno de `scripts/harness-start.cjs`, `harness-finish.cjs`, `harness-lib.cjs`, `harness-merge-instructions.cjs`, `harness-link-skills.cjs`, `harness-link-rules.cjs` (o siguen solo en extensión antigua `.js`); `.harness/kit-templates/` ausente o con otro contenido que la lista de la Fase C, paso 3; `.harness/plans/_plantilla.md` sin `## Tareas`; faltan `scripts/harness-agents.json` o `context/plans-index.md` | S1 |
 | Hook o permisos de `.claude/settings.json` que ejecutan `init.js` (o sin `SessionStart` de `init.cjs`), o `AGENTS.md`/`CLAUDE.md` que mandan ejecutar `init.js`/`harness-*.js` | S1 o S2 aplicados (o scripts ya en `.cjs`) y `init.js` ya no existe, o el hook apunta a un fichero ausente | S2b |
+| Antigravity detectado (`.agents/` o `GEMINI.md`) sin `.agents/hooks.json` con la entrada `harness-kit`, o con copias de skills/rules ausentes | S6 |
 | `init` sin stub | `init.js` o `init.cjs` sin las marcas `harness-kit:coherencia` | S2 |
 | Workspaces sin marca o marca sin carpeta | **Solo si S1 o S2 están activos:** carpeta en `workspaces/` con línea `[ ]`, sin línea, `[x]`/`[-]` o con ID distinto; línea `[~]` sin carpeta | S3 |
 
@@ -669,13 +685,14 @@ formato del esqueleto o `feature_backlog.json`, restos del modelo anterior (`.ha
   `if`, **no empalmes**: informa y para. Ajusta, con confirmación, `requiredFiles` (función `existeScript` para aceptar `.cjs` y `.js`); si
   esa zona está personalizada, lístala. El antiguo recuento de tareas se deja como está.
 - **S2b Hook y permisos de Claude Code** (precondición: S2 hecho; solo si existe `.claude/settings.json` o el agente es Claude Code). Fusiona como JSON, nunca sobrescribas, con la copia previa ya hecha: (1) cualquier comando de hook que ejecute `init.js` pasa a `node init.cjs` conservando el resto del comando (matcher, redirecciones); (2) si no hay ningún hook que ejecute `init`, añade el `SessionStart` de `{KIT}/templates/.claude/settings.json.template`; (3) une `permissions.allow` (añade `Bash(node init.cjs*)`; no quites permisos ajenos) y `permissions.deny` de la plantilla sin duplicados, y ejecuta `node scripts/harness-link-hooks.cjs` para registrar la barrera `harness-guard-env` en los agentes detectados; (4) los hooks `PostToolUse`/`Stop` que ejecuten `init` y las referencias a `init.js`/`harness-*.js` en `AGENTS.md`/`CLAUDE.md` **se listan y se pregunta**, no se tocan (S4 informa de ellas). Valida el JSON resultante con `node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json','utf8'))"`.
+- **S6 Antigravity y matriz de agentes** (precondición: S1 hecho). Primero compara `scripts/harness-agents.json` con `{KIT}/templates/harness-agents.json`: una matriz de 1.5/1.6 no tiene la capacidad `rules` ni el agente `antigravity`, así que `harness-link-rules`/`harness-link-hooks` no harían nada. Muestra el diff y, **si el usuario aprueba**, sustitúyela (copia previa hecha; si la personalizó, fusiona solo las entradas que faltan). Después, solo si hay agente `antigravity` detectado o el usuario lo pide, ejecuta `node scripts/harness-link-skills.cjs`, `node scripts/harness-link-rules.cjs` y `node scripts/harness-link-hooks.cjs --agents=antigravity` (idempotentes; un hook personalizado se respeta). Si `PROFILE.md` declara motor de código y `.agents/mcp_config.json` no lo recoge, **propón** añadir la misma entrada que `.mcp.json` (fusionando, nunca sobrescribiendo). Si `init.cjs` no tiene `--agy-hook` (proyecto 1.5–1.7), **no lo reescribas**: muestra el diff con `{KIT}/templates/init.cjs.template` y propón fusionar solo ese bloque; hasta entonces el hook `SessionStart` de `agy` no se registra. **No** se crea `.agents/settings.json` ni permisos para `agy`.
 - **S3 Workspaces y marcas** (precondición: S1 o S2 activos). Carpeta con línea `[ ]` → `[~]` **solo si el total
   de `[~]` resultante es 3 o menos** (si no, ninguna se convierte y todas se listan); línea `[~]` sin carpeta → `[ ]`.
   El resto (carpeta sin línea, carpeta con línea `[x]`/`[-]`, ID distinto entre línea y carpeta, IDs repetidos con
   marca o carpeta) **se lista** y espera decisión del usuario; `init` seguirá dando Error y el informe lo dice.
 - **S4 Instrucciones, informativo** (precondición: S1 aplicado). Muestra la salida de
   `node scripts/harness-merge-instructions.cjs --sync --dry-run --templates {KIT}/templates` y el
-  comando para aplicarlo con `--adopt` (advirtiendo al usuario que revise primero si personalizó a mano secciones sin marcas de `AGENTS.md`/`CLAUDE.md`, ya que `--adopt` las reemplaza por la plantilla actual dejando copia en `.harness/backups/`). No modifica nada y no cuenta como rasgo para «nada que ajustar».
+  comando para aplicarlo con `--adopt`. Si hay secciones sin marcas, ejecuta además `--sync --adopt --dry-run --templates {KIT}/templates`, incluye en el informe el texto que desaparecería y su destino propuesto (tabla de la sección 5), y no adoptes sin haberlo reubicado. No modifica nada y no cuenta como rasgo para «nada que ajustar».
 - **S5 Verificar** (precondición: S1 y S2 hechos). Antes de ejecutar `init`, avisa de que su bloque de stack puede
   lanzar comandos del propio proyecto y pide confirmación. Entonces `node init.cjs` (o `node init.js` si se conservó en CommonJS) debe terminar sin
   errores del esqueleto (los de S3 listados y los ajenos al esqueleto, como un `.mcp.json` ausente cuando `PROFILE.md` declara motor activo, se
