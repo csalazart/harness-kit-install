@@ -5,7 +5,7 @@
 > esqueleto** de `01_init.md` (sección «MODO ACTUALIZACIÓN DE ESQUELETO», pasos S1 a S6) con un diagnóstico guiado por
 > versión. Este documento no duplica esos pasos: decide **qué se aplica, qué solo se propone y qué no se toca nunca**.
 
-Pega esto en el agente, con `{KIT}` apuntando a tu clon de `harness-kit-install` (v1.10.0 o posterior) y el proyecto como directorio de trabajo:
+Pega esto en el agente, con `{KIT}` apuntando a tu clon de `harness-kit` (v1.10.1 o posterior) y el proyecto como directorio de trabajo:
 
 ```
 Lee {KIT}/prompts/08_upgrade_1x_to_18.md y sigue sus reglas para migrar este proyecto al kit 1.9.
@@ -85,7 +85,7 @@ Después de S1, ejecuta `node scripts/harness-link-rules.cjs --list` y `node ini
 2. Ciclo de prueba de S5 en copia temporal. 3. Si hay Antigravity: `node scripts/harness-link-rules.cjs --check` y `node scripts/harness-link-hooks.cjs --agents=antigravity --dry-run` sin cambios pendientes.
 4. Recuento de `[ ]`/`[~]` de `STATE.md` igual antes y después (salvo lo explicado de S3).
 5. Informe en `.harness/logs/actualizacion/ACTUALIZACION.md`: qué se aplicó, qué quedó **propuesto o pendiente** y qué se rechazó.
-6. **Sello:** pregunta si subir `Kit-Version` a 1.10.0 y solo entonces edítalo. No hagas `push` ni abras PR: lo decide el usuario.
+6. **Sello:** pregunta si subir `Kit-Version` a 1.10.1 y solo entonces edítalo. No hagas `push` ni abras PR: lo decide el usuario.
 
 ## Qué no cubre este documento
 

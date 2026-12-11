@@ -6,14 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project uses a versioning scheme inspired by [Semantic Versioning](https://semver.org/).
 
 > **On version numbers:** this file was written retroactively from `git log`, since the
-> project didn't keep a changelog before. The first commit here was labeled `3.0`, but it
-> shipped the same content the private development repo (`harness-kit`) still called `2.0`
-> at the time — a historical mislabeling. It is renumbered below as `1.3.0`. `1.1.0` and
-> `1.2.0` never had a public release here (they existed only in the private repo, before
-> this repo's first sync) and are listed for context. `4.0` (briefly used for the
-> dual-graph release) was already self-corrected to `1.4.0` before this file existed, so it
-> needed no change. Going forward, bump this file on every sync from `harness-kit` instead
-> of only the `Version:` line in the README.
+> project didn't keep a changelog before. In the process, the historical version numbers
+> were corrected: the kit only ever had one major line, but two releases were mislabeled
+> as major bumps (`2.0`, then `3.0` in the public `harness-kit-install` repo for the very
+> same sync point the private repo still called `2.0`). They are renumbered below as
+> `1.2.0` and `1.3.0`. `1.1.0` never existed and is intentionally skipped. `4.0` (briefly
+> used for the dual-graph release) was already self-corrected to `1.4.0` before this file
+> existed, so it needed no change. Going forward, bump this file — in both repos, kept in
+> sync — instead of only the `Version:` line in the README.
 >
 > **Short labels = kit versions.** Filenames and docs also use the short labels
 > **v1/v2/v3/v4** (e.g. `prompts/07_upgrade_v3_to_v4.md`). They predate the `1.x`
@@ -29,6 +29,11 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 > So a "v3→v4 upgrade" is a "1.3→1.4 upgrade". Filenames keep the short label so that
 > existing links and already-installed projects keep working.
 
+## [1.10.1] - 2026-12-11
+
+### Fixed
+- The `Search` line of the `AGENTS.md` handshake no longer renders nested backticks (``MCP `codebase-memory` ``) for the `codebase-memory` and `codegraph` engines.
+
 ## [1.10.0] - 2026-12-10
 
 ### Added
@@ -42,7 +47,7 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 - README: optional recommendation of a Markdown folder shared between agents for milestone notes. The kit does not depend on it.
 
 ### Changed
-- License is now Apache 2.0 with `NOTICE` and `TRADEMARKS.md` files (attribution required on redistribution). Versions up to 1.8.0 were released under MIT.
+- Added the Apache 2.0 license with `NOTICE` and `TRADEMARKS.md` files.
 - README redesigned (English and Spanish), with a sample of the harness in action under `samples/`.
 
 ## [1.8.0] - 2026-12-03
@@ -250,7 +255,8 @@ Multi-agent skill linking and marker-based instruction merging.
   `codegraph serve --mcp`, tool `codegraph_explore`, index in `.codegraph/`). The user picks
   `codebase-memory`, `codegraph` or `auto` (the AI decides with explicit criteria, see
   `01_init.md` phase B.6.b); only one engine runs at a time. New `templates/code-graph/`
-  (per-engine routing/maintenance fragments, `.mcp.json` entries, `engines.json`).
+  (per-engine routing/maintenance fragments, `.mcp.json` entries, `engines.json`) and
+  `info-references/codegraph-referencia.md`.
 - `{{include:...}}` directive in `harness-merge-instructions` and `CODE_ENGINE` variable, so the
   engine-dependent blocks of `AGENTS.md` are rendered per engine.
 
@@ -304,32 +310,36 @@ Internally referred to as architecture generation **v4 (dual knowledge graph)**.
 - `index-code.ps1` / `index-code.sh` scripts to reindex the code graph.
 - `prompts/07_upgrade_v3_to_v4.md`: upgrade path for existing v3 (Lean) installs,
   without reinstalling from scratch.
+- Simulation suite (`simulaciones/`) with dry-runs against real projects (AirdropHunter,
+  defi-analyzer, Proxmox-repo, n8n-telegram-bot, trading-bot, etc.), validating both a
+  fresh v4 install and the v3→v4 upgrade.
 - `harness-okf` companion project documented in README/README_ES (persistent domain
   knowledge base under `.harness/llm-wiki/`).
 
 ### Fixed
-- Initial-install fixes validated upstream before this sync (see `01_init.md` and
-  `07_upgrade_v3_to_v4.md` changes).
+- Bugs surfaced by the simulation suite, fixed in `01_init.md` and
+  `07_upgrade_v3_to_v4.md`.
+- Initial-install polish: `harness-start.js`, `init.js`/`init.sh`,
+  `orden.md.template`, `AGENTS_REFERENCE.md.template`.
 
 ## [1.3.0] - 2026-07-11
 
-Initial public release of this repository.
-
-*(Originally tagged `3.0` here — the same sync point the private `harness-kit` repo's own
-README still called `2.0` at the time. See the note above.)*
+*(Previously mislabeled `3.0` in the public `harness-kit-install` repo — this is the same
+sync point the private repo's own README still called `2.0` at the time. See the note
+above.)*
 
 ### Added
 - **graphify** integrated as the project's knowledge graph (`.harness/`, `docs/`,
   `plan/`), with query/update scripts and a dedicated skill.
-- `harness-okf` companion project (domain knowledge base under `.harness/llm-wiki/`),
-  indexed by graphify.
+- Project contextual memory (internally, architecture generation "v3").
+- `harness-okf` extracted as an independent companion project (domain knowledge base
+  under `.harness/llm-wiki/`), indexed by graphify.
 - Skill-linking script to install skills into the active AI agent.
 - `rules-library/` updates made graphify-aware.
 
-## [1.2.0] - 2026-05-22 (pre-dates this repository)
+## [1.2.0] - 2026-05-22
 
-Developed in the private `harness-kit` repo before this repo's first public sync; listed
-here for continuity.
+*(Previously mislabeled `2.0` — see the note above.)*
 
 ### Added
 - **Lean workspace architecture:** each task gets an isolated workspace with its
@@ -338,10 +348,9 @@ here for continuity.
   from the old structure.
 - Multi-AI support: Gemini-specific addendum (`GEMINI.md.template`).
 - `rules-library/` expanded: frontend, backend, testing, deploy, web2/web3 security.
+- `info-references/` added.
 
-## [1.0.0] - 2026-05-11 (pre-dates this repository)
-
-Developed in the private `harness-kit` repo before this repo existed.
+## [1.0.0] - 2026-05-11
 
 ### Added
 - Initial kit release: harness agent architecture, async logs, `git-reviewer` agent for

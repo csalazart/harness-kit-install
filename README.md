@@ -10,7 +10,7 @@
 
 [Quick start](#quick-start) · [In action](#see-it-in-action) · [Guide](QUICKSTART.md) · [Changelog](CHANGELOG.md) · [License](#license)
 
-> Version: 1.10.0 | Updated: 2026-12-10 | [Changelog](CHANGELOG.md)
+> Version: 1.10.1 | Updated: 2026-12-11 | [Changelog](CHANGELOG.md)
 
 ---
 
@@ -38,7 +38,7 @@ why and proposes the fix.
 1. Clone the kit **outside** your project:
 
    ```
-   git clone https://github.com/csalazart/harness-kit-install.git
+   git clone https://github.com/csalazart/harness-kit.git
    ```
 
 2. Open your agent inside your project and ask it:
@@ -168,7 +168,7 @@ Designed to work with:
 <summary>Show the file tree</summary>
 
 ```
-harness-kit-install/
+harness-kit/
 ├── README.md                              ← This file
 ├── README_ES.md                           ← Spanish version
 ├── LICENSE                                ← Apache License 2.0
@@ -271,5 +271,3 @@ harness-kit-install/
 If you redistribute the kit or a work derived from it, include the [LICENSE](LICENSE), keep the
 attribution in [NOTICE](NOTICE) and mark the files you changed. The license does not cover the project name: see
 [TRADEMARKS.md](TRADEMARKS.md).
-
-Versions up to 1.8.0 were released under the MIT license.

@@ -283,7 +283,7 @@ el paso 3.5.0 es obligatorio en todos los perfiles (con `Motor de código: none`
 #### 3.5.0 — Registrar el perfil
 
 Crea `.harness/PROFILE.md` copiando
-`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.10.0, fijo
+`{KIT}/templates/PROFILE.md.template` y rellena: **Kit-Version (1.10.1, fijo
 para esta versión del kit)**, perfil (DOC/MIXTO/CODE), conteo de ficheros de
 código, fecha, **motor de código** (`codebase-memory` | `codegraph` | `none`) con su selección
 (`usuario`/`auto`) y motivo, y si el MCP se instala o no y por qué.
@@ -617,7 +617,7 @@ Ahora que toda la estructura, instrucciones, capa de contexto y copias de skills
 ## FASE D — Cierre
 
 0. Comprueba `.gitignore` antes de hacer `git add`: debe contener el bloque `# harness-kit:skills` (generado por la Sección 10 para no commitear las copias de skills en `.claude/skills/`, `.gemini/skills/`, etc.) y, si `.harness/backups/` existe, debe ignorar `.harness/backups/` también. Verifica con `git status` que `.harness/skills/` **sí** entra en el commit mientras que las copias en la carpeta del agente quedan ignoradas.
-   Si el kit está **dentro del proyecto** (método antiguo: carpeta `harness-kit-install/`), dilo («ya no hace falta
+   Si el kit está **dentro del proyecto** (método antiguo: carpeta `harness-kit/`), dilo («ya no hace falta
    ahí, puedes eliminarla») pero **no la elimines**; no la incluyas en el commit.
 1. Haz un commit con todo lo creado
 2. Muéstrame el árbol de ficheros generado (incluyendo `.harness/context/` y `.harness/skills/`)
@@ -657,7 +657,7 @@ Si una situación no encaja con lo descrito, dilo y pregunta.
 ### Secuencia
 1. **Detección** (Fase A, 0.a). 2. **Diagnóstico** (solo lectura, no ejecuta nada del proyecto) e informe en el chat.
 3. **Aprobación** del plan de actualización: no se escribe nada antes. 4. **Árbol limpio:** sin cambios sin commitear
-en ficheros con seguimiento (se excluyen `.harness/backups/` y, si el kit está dentro del proyecto, `harness-kit-install/`).
+en ficheros con seguimiento (se excluyen `.harness/backups/` y, si el kit está dentro del proyecto, `harness-kit/`).
 5. **Rama** `harness/actualizar-esqueleto` (repo git; créala o reutilízala con `git checkout -B harness/actualizar-esqueleto`, y se para si hay cambios
 que lo impidan). 6. **`.gitignore`:** añade `.harness/backups/` (con git, en un commit propio sobre la rama).
 7. **Copia de seguridad** (sección anterior). 8. **S1 a S6, con S2b tras S2** (un commit por paso si hay git; no hagas `push`).

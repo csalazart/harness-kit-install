@@ -10,7 +10,7 @@
 
 [Inicio rápido](#inicio-rápido) · [En acción](#míralo-en-acción) · [Guía](QUICKSTART_ES.md) · [Historial](CHANGELOG_ES.md) · [Licencia](#licencia)
 
-> Versión: 1.10.0 | Actualizado: 2026-12-10 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.10.1 | Actualizado: 2026-12-11 | [Historial de cambios](CHANGELOG_ES.md)
 
 ---
 
@@ -38,7 +38,7 @@ tocar código, explica la causa y propone el arreglo.
 1. Clona el kit **fuera** de tu proyecto:
 
    ```
-   git clone https://github.com/csalazart/harness-kit-install.git
+   git clone https://github.com/csalazart/harness-kit.git
    ```
 
 2. Abre tu agente dentro de tu proyecto y pídele:
@@ -168,7 +168,7 @@ Diseñado para funcionar con:
 <summary>Ver el árbol de ficheros</summary>
 
 ```
-harness-kit-install/
+harness-kit/
 ├── README.md                              ← Versión en inglés
 ├── README_ES.md                           ← Este fichero
 ├── LICENSE                                ← Apache License 2.0
@@ -269,5 +269,3 @@ harness-kit-install/
 Si redistribuyes el kit o un trabajo derivado, incluye el fichero [LICENSE](LICENSE), conserva la
 mención del fichero [NOTICE](NOTICE) e indica los ficheros que has modificado. La licencia no cubre el nombre del proyecto: ver
 [TRADEMARKS.md](TRADEMARKS.md).
-
-Las versiones hasta la 1.8.0 se publicaron con licencia MIT.
