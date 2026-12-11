@@ -6,16 +6,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.0.0/), y 
 proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org/lang/es/).
 
 > **Sobre los números de versión:** este archivo se escribió de forma retroactiva a
-> partir de `git log`, ya que el proyecto no llevaba changelog hasta ahora. En el
-> proceso se corrigieron los números de versión históricos: el kit nunca tuvo más que
-> una única línea principal, pero dos releases se etiquetaron por error como saltos de
-> versión mayor (`2.0`, y luego `3.0` en el repo público `harness-kit-install` para ese
-> mismo punto de sincronización que el repo privado seguía llamando `2.0`). Aquí se
-> renumeran como `1.2.0` y `1.3.0`. La `1.1.0` nunca existió y se salta intencionadamente.
-> La `4.0` (usada brevemente para el release del grafo dual) ya se había autocorregido a
-> `1.4.0` antes de que existiera este archivo, así que no necesitó cambios. De aquí en
-> adelante, actualiza este archivo — en ambos repos, sincronizados — en lugar de tocar
-> solo la línea `Version:` del README.
+> partir de `git log`, ya que el proyecto no llevaba changelog hasta ahora. El primer
+> commit de este repo se etiquetó `3.0`, pero publicaba el mismo contenido que el repo
+> privado de desarrollo (`harness-kit`) seguía llamando `2.0` en ese momento — un error
+> histórico de etiquetado. Aquí se renumera como `1.3.0`. Las versiones `1.1.0` y `1.2.0`
+> nunca tuvieron un release público en este repo (solo existieron en el repo privado,
+> antes de la primera sincronización) y se listan a modo de contexto. La `4.0` (usada
+> brevemente para el release del grafo dual) ya se había autocorregido a `1.4.0` antes de
+> que existiera este archivo, así que no necesitó cambios. De aquí en adelante, actualiza
+> este archivo en cada sincronización desde `harness-kit`, en vez de tocar solo la línea
+> `Version:` del README.
 >
 > **Etiquetas cortas = versiones del kit.** Los nombres de fichero y la documentación
 > también usan las etiquetas cortas **v1/v2/v3/v4** (p. ej.
@@ -50,7 +50,7 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 - README: recomendación opcional de una carpeta Markdown compartida entre agentes para anotar hitos. El kit no depende de ella.
 
 ### Cambiado
-- Añadida la licencia Apache 2.0 con los ficheros `NOTICE` y `TRADEMARKS.md`.
+- La licencia pasa a ser Apache 2.0 con los ficheros `NOTICE` y `TRADEMARKS.md` (mención obligatoria al redistribuir). Las versiones hasta la 1.8.0 se publicaron con MIT.
 - README rediseñado (inglés y español), con un ejemplo del harness en acción en `samples/`.
 
 ## [1.8.0] - 2026-12-03
@@ -266,8 +266,7 @@ Enlace de skills multi-agente y fusión de instrucciones con marcas.
   `codegraph serve --mcp`, herramienta `codegraph_explore`, índice en `.codegraph/`). El usuario
   elige `codebase-memory`, `codegraph` o `auto` (decide la IA con criterios explícitos, ver
   `01_init.md` Fase B.6.b); solo corre un motor a la vez. Nuevo `templates/code-graph/`
-  (fragmentos de enrutamiento/mantenimiento por motor, entradas de `.mcp.json`, `engines.json`) y
-  `info-references/codegraph-referencia.md`.
+  (fragmentos de enrutamiento/mantenimiento por motor, entradas de `.mcp.json`, `engines.json`).
 - Directiva `{{include:...}}` en `harness-merge-instructions` y variable `CODE_ENGINE`, para que los
   bloques de `AGENTS.md` que dependen del motor se rendericen por motor.
 
@@ -322,36 +321,33 @@ Referido internamente como generación de arquitectura **v4 (grafo de conocimien
 - Scripts `index-code.ps1` / `index-code.sh` para reindexar el grafo de código.
 - `prompts/07_upgrade_v3_to_v4.md`: ruta de actualización para instalaciones v3 (Lean)
   existentes, sin reinstalar desde cero.
-- Suite de simulaciones (`simulaciones/`) con dry-runs sobre proyectos reales
-  (AirdropHunter, defi-analyzer, Proxmox-repo, n8n-telegram-bot, trading-bot, etc.),
-  validando tanto la instalación fresca v4 como el upgrade v3→v4.
 - Proyecto hermano `harness-okf` documentado en README/README_ES (base de conocimiento
   de dominio persistente en `.harness/llm-wiki/`).
 
 ### Fixed
-- Bugs detectados por la suite de simulaciones, corregidos en `01_init.md` y
-  `07_upgrade_v3_to_v4.md`.
-- Ajustes de instalación inicial: `harness-start.js`, `init.js`/`init.sh`,
-  `orden.md.template`, `AGENTS_REFERENCE.md.template`.
+- Correcciones de la instalación inicial validadas en el repo privado antes de esta
+  sincronización (ver cambios en `01_init.md` y `07_upgrade_v3_to_v4.md`).
 
 ## [1.3.0] - 2026-07-11
 
-*(Antes etiquetado por error como `3.0` en el repo público `harness-kit-install` — es el
-mismo punto de sincronización que el README del repo privado seguía llamando `2.0` en ese
-momento. Ver la nota de arriba.)*
+Primer release público de este repositorio.
+
+*(Etiquetado originalmente `3.0` aquí — el mismo punto de sincronización que el README
+del repo privado `harness-kit` seguía llamando `2.0` en ese momento. Ver la nota de
+arriba.)*
 
 ### Added
 - **graphify** integrado como grafo de conocimiento del proyecto (`.harness/`, `docs/`,
   `plan/`), con scripts de query/update y skill dedicada.
-- Memoria contextual de proyecto (internamente, generación de arquitectura "v3").
-- `harness-okf` extraído como proyecto hermano independiente (base de conocimiento de
-  dominio en `.harness/llm-wiki/`), indexado por graphify.
+- Proyecto hermano `harness-okf` (base de conocimiento de dominio en
+  `.harness/llm-wiki/`), indexado por graphify.
 - Script de enlace de skills al agente de IA activo.
 - `rules-library/` actualizada para ser consciente de graphify.
 
-## [1.2.0] - 2026-05-22
+## [1.2.0] - 2026-05-22 (anterior a este repositorio)
 
-*(Antes etiquetado por error como `2.0` — ver la nota de arriba.)*
+Desarrollado en el repo privado `harness-kit` antes de la primera sincronización pública
+de este repo; se lista aquí por continuidad.
 
 ### Added
 - **Arquitectura Lean basada en workspaces:** cada tarea obtiene un workspace aislado
@@ -361,9 +357,10 @@ momento. Ver la nota de arriba.)*
   pendientes, migración desde la estructura antigua.
 - Soporte multi-IA: addendum específico para Gemini (`GEMINI.md.template`).
 - `rules-library/` ampliada: frontend, backend, testing, deploy, seguridad web2/web3.
-- Añadido `info-references/`.
 
-## [1.0.0] - 2026-05-11
+## [1.0.0] - 2026-05-11 (anterior a este repositorio)
+
+Desarrollado en el repo privado `harness-kit` antes de que este repo existiera.
 
 ### Added
 - Versión inicial del kit: arquitectura de agentes del harness, logs asíncronos, agente

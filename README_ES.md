@@ -38,7 +38,7 @@ tocar código, explica la causa y propone el arreglo.
 1. Clona el kit **fuera** de tu proyecto:
 
    ```
-   git clone https://github.com/csalazart/harness-kit.git
+   git clone https://github.com/csalazart/harness-kit-install.git
    ```
 
 2. Abre tu agente dentro de tu proyecto y pídele:
@@ -168,7 +168,7 @@ Diseñado para funcionar con:
 <summary>Ver el árbol de ficheros</summary>
 
 ```
-harness-kit/
+harness-kit-install/
 ├── README.md                              ← Versión en inglés
 ├── README_ES.md                           ← Este fichero
 ├── LICENSE                                ← Apache License 2.0
@@ -269,3 +269,5 @@ harness-kit/
 Si redistribuyes el kit o un trabajo derivado, incluye el fichero [LICENSE](LICENSE), conserva la
 mención del fichero [NOTICE](NOTICE) e indica los ficheros que has modificado. La licencia no cubre el nombre del proyecto: ver
 [TRADEMARKS.md](TRADEMARKS.md).
+
+Las versiones hasta la 1.8.0 se publicaron con licencia MIT.

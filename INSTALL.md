@@ -27,7 +27,7 @@ escribe solo en tu proyecto. Todo lo que el harness necesita después de instala
 `.harness/` y `scripts/`.
 
 ```
-~/herramientas/harness-kit/   ← el kit (clon local)
+~/herramientas/harness-kit-install/   ← el kit (clon local)
 mi-proyecto/
 ├── src/              ← tu código (si ya existe)
 ├── package.json      ← tus archivos (si ya existen)
@@ -164,7 +164,7 @@ y, si el proyecto es un repo git, trabaja en la rama `harness/actualizar-esquele
 esqueleto es de una versión anterior detecta qué falta (scripts, módulo, comprobación de
 coherencia de `init.cjs`, marcas de workspaces), te propone un plan de actualización y no toca
 nada hasta que lo apruebes; si no hay nada que ajustar, te lo dice y se detiene. No cambia el
-contenido de tu proyecto. Si tienes una copia vieja de `harness-kit/` dentro del proyecto
+contenido de tu proyecto. Si tienes una copia vieja de `harness-kit-install/` dentro del proyecto
 (método antiguo), ya no hace falta: el agente te lo dice pero no la elimina.
 
 **¿Tengo que entender todo lo que crea la IA?**
