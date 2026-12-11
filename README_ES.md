@@ -10,7 +10,7 @@
 
 [Inicio rápido](#inicio-rápido) · [En acción](#míralo-en-acción) · [Guía](QUICKSTART_ES.md) · [Historial](CHANGELOG_ES.md) · [Licencia](#licencia)
 
-> Versión: 1.10.0 | Actualizado: 2026-12-10 | [Historial de cambios](CHANGELOG_ES.md)
+> Versión: 1.10.1 | Actualizado: 2026-12-11 | [Historial de cambios](CHANGELOG_ES.md)
 
 ---
 

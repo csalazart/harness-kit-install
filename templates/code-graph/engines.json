@@ -15,7 +15,7 @@
       "mcpFragment": "code-graph/codegraph/mcp.json"
     },
     "none": {
-      "label": "(sin grafo de código)",
+      "label": "sin grafo de código",
       "mcpKey": null,
       "binary": null,
       "mcpFragment": null

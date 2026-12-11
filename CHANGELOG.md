@@ -29,6 +29,11 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 > So a "v3→v4 upgrade" is a "1.3→1.4 upgrade". Filenames keep the short label so that
 > existing links and already-installed projects keep working.
 
+## [1.10.1] - 2026-12-11
+
+### Fixed
+- The `Search` line of the `AGENTS.md` handshake no longer renders nested backticks (``MCP `codebase-memory` ``) for the `codebase-memory` and `codegraph` engines.
+
 ## [1.10.0] - 2026-12-10
 
 ### Added

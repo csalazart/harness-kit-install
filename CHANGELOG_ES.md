@@ -32,6 +32,11 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 > Por tanto un "upgrade v3→v4" es un "upgrade 1.3→1.4". Los ficheros conservan la
 > etiqueta corta para no romper enlaces ni proyectos ya instalados.
 
+## [1.10.1] - 2026-12-11
+
+### Corregido
+- La línea `Búsqueda` del handshake de `AGENTS.md` ya no renderiza backticks anidados (``MCP `codebase-memory` ``) con los motores `codebase-memory` y `codegraph`.
+
 ## [1.10.0] - 2026-12-10
 
 ### Añadido
