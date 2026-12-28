@@ -32,6 +32,11 @@ proyecto usa un versionado inspirado en [Semantic Versioning](https://semver.org
 > Por tanto un "upgrade v3→v4" es un "upgrade 1.3→1.4". Los ficheros conservan la
 > etiqueta corta para no romper enlaces ni proyectos ya instalados.
 
+## [1.11.0] - 2026-12-28
+
+### Añadido
+- `AGENTS.md.template` (bloque `roles`): los agentes deben responder según ASD-STE100 (frases cortas, voz activa, ideas concisas y definidas, tablas si ayudan).
+
 ## [1.10.1] - 2026-12-11
 
 ### Corregido

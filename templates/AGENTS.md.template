@@ -41,6 +41,7 @@
 * **Propuestas con tareas:** planes en `.harness/plans/plan-<slug>.md` y líneas en `STATE.md`; solo `harness-start.cjs` crea carpetas de workspace.
 * **Disco y verificación real:** hallazgos y reporte en `session.md`; tests reales obligatorios y commit semántico antes de cerrar.
 * **Jerarquía de búsqueda:** **{{CODE_ENGINE_LABEL}}** (código) / **`.harness/context/` + `.harness/llm-wiki/`** (conocimiento) → `Glob` → `Grep` → subagente `Explore` (solo si prevés ≥ 3 rondas).
+* **Responde en ASD-STE100:** frases cortas, voz activa, ideas concisas y definidas; tablas si ayudan.
 <!-- harness-kit:roles end -->
 
 ---
