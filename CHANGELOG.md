@@ -29,6 +29,11 @@ and this project uses a versioning scheme inspired by [Semantic Versioning](http
 > So a "v3→v4 upgrade" is a "1.3→1.4 upgrade". Filenames keep the short label so that
 > existing links and already-installed projects keep working.
 
+## [1.11.0] - 2026-12-28
+
+### Added
+- `AGENTS.md.template` (`roles` block): agents must answer following ASD-STE100 (short sentences, active voice, concise and defined ideas, tables when they help).
+
 ## [1.10.1] - 2026-12-11
 
 ### Fixed

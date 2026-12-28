@@ -10,7 +10,7 @@
 
 [Quick start](#quick-start) · [In action](#see-it-in-action) · [Guide](QUICKSTART.md) · [Changelog](CHANGELOG.md) · [License](#license)
 
-> Version: 1.10.1 | Updated: 2026-12-11 | [Changelog](CHANGELOG.md)
+> Version: 1.11.0 | Updated: 2026-12-28 | [Changelog](CHANGELOG.md)
 
 ---
 
